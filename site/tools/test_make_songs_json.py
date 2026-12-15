@@ -2,7 +2,7 @@
 
 import unittest
 
-from make_songs_json import parse, songs
+from make_songs_json import band3_songs, parse, songs
 
 DLC = r'''
 ; a DLC package's songs.dta, as Harmonix wrote them
@@ -43,6 +43,15 @@ class Test(unittest.TestCase):
 
     def test_disc(self):
         self.assertEqual(songs(parse(DISC)), {1001: {'name': 'Real Song', 'artist': 'Real Artist'}})
+
+    def test_band3_songs(self):
+        data = {'version': 1, 'songs': [
+            {'shortname': 'firstdate', 'song_id': 1005740, 'title': 'First Date', 'artist': 'blink-182'},
+            {'shortname': 'dupe', 'song_id': 1005740, 'title': 'Other', 'artist': 'Other'},
+            {'shortname': 'noid', 'song_id': 0, 'title': 'No ID', 'artist': 'Me'},
+            {'shortname': 'textid', 'song_id': 'abc', 'title': 'Text ID', 'artist': 'Me'},
+        ]}
+        self.assertEqual(band3_songs(data), {1005740: {'name': 'First Date', 'artist': 'blink-182'}})
 
 
 if __name__ == '__main__':

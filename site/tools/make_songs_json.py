@@ -161,6 +161,18 @@ def read_text(path):
         return data.decode('latin-1')
 
 
+def band3_songs(data):
+    """{song_id: {name, artist}} from a band3 song list (band3_game_songs.json in a
+    profile's user data), which holds every song band3 loaded: disc, DLC, RBN and
+    customs, customs' text IDs already turned into numbers."""
+    out = {}
+    for s in data.get('songs', []):
+        song_id, name, artist = s.get('song_id'), s.get('title'), s.get('artist')
+        if isinstance(song_id, int) and song_id > 0 and name and artist:
+            out.setdefault(song_id, {'name': str(name), 'artist': str(artist)})
+    return out
+
+
 def disc_dta(recomp):
     """The disc's songs.dtb as text, through band3_recomp's own archive reader."""
     tool = os.path.join(recomp, 'tools', 'read_game_config.py')
@@ -177,16 +189,26 @@ def main(argv=None):
     ap.add_argument('--band3-recomp', metavar='PATH', help="read the disc's songs from this band3_recomp checkout")
     ap.add_argument('--out', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'songs.json'),
                     help='where to write (default: site/songs.json)')
+    ap.add_argument('--band3-songs', metavar='JSON', action='append', default=[],
+                    help="a band3 profile's band3_game_songs.json (repeatable); the DTA sources win over these")
     args = ap.parse_args(argv)
-    if not args.dta and not args.band3_recomp:
-        ap.error('give at least one songs.dta, or --band3-recomp')
+    if not args.dta and not args.band3_recomp and not args.band3_songs:
+        ap.error('give at least one songs.dta, --band3-recomp or --band3-songs')
+
+    found = {}
+    # song lists first, so the disc and DLC DTAs win; among lists, the first wins (as in the game)
+    for path in args.band3_songs:
+        with open(path, encoding='utf-8') as f:
+            these = band3_songs(json.load(f))
+        print(f'{path}: {len(these)} songs', file=sys.stderr)
+        for k, v in these.items():
+            found.setdefault(k, v)
 
     sources = []
     if args.band3_recomp:
         sources.append(('disc (' + args.band3_recomp + ')', disc_dta(args.band3_recomp)))
     for path in args.dta:
         sources.append((path, read_text(path)))
-    found = {}
     for label, text in sources:
         these = songs(parse(text))
         print(f'{label}: {len(these)} songs', file=sys.stderr)

@@ -60,6 +60,14 @@ DTA, extracted from the package), after the disc's; later files win for the same
 python site/tools/make_songs_json.py --band3-recomp ../band3_recomp dlc/*/songs.dta
 ```
 
+DLC, RBN songs and customs can also come from band3's own song lists: each profile's
+`band3_game_songs.json` lists every song band3 loaded, customs' IDs included. Pass any
+number with `--band3-songs`; the DTA sources win over them for the same ID:
+
+```sh
+python site/tools/make_songs_json.py --band3-recomp ../band3_recomp --band3-songs path/to/band3_game_songs.json
+```
+
 Entries need their own `name`, `artist` and numeric `song_id`; fakes (lessons, test songs),
 anything under `#ifndef _SHIP` and customs' text IDs are left out. Tests:
 `cd site/tools && python -m unittest test_make_songs_json`.
