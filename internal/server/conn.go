@@ -50,6 +50,8 @@ type conn struct {
 	portChecked time.Time
 	// echoes answered (EchoLimit)
 	echoes int
+	// song names taken (SongNameLimit)
+	songNames int
 
 	misses bucket // this connection's failed joins
 	// turned away: waiting for the game to hang up, then closing with this
@@ -292,6 +294,12 @@ func (c *conn) handle(typ uint8, body []byte) {
 			return
 		}
 		c.echo(body)
+	case protocol.SongNameType:
+		if !c.band3 || c.s.cfg.SongNames == nil {
+			c.s.logf("unknown type %d from %s, ignored", typ, c.name())
+			return
+		}
+		c.songName(body)
 	default:
 		c.s.logf("unknown type %d from %s, ignored", typ, c.name())
 	}
@@ -317,12 +325,18 @@ func (c *conn) helloed(hello protocol.ClientHello) {
 		// band3's own packet, which it ignores if it's older than it (and
 		// RB3Enhanced would hang up on): what this server is, before any login,
 		// for band3's connection test
-		c.sendFrame(protocol.EncodeServerInfo(protocol.ServerInfo{Features: serverFeatures, Version: c.s.cfg.Version}))
+		c.sendFrame(protocol.EncodeServerInfo(protocol.ServerInfo{Features: c.s.features(), Version: c.s.cfg.Version}))
 	}
 }
 
-// what this server does beyond RB3Enhanced's protocol, as band3 is told
-const serverFeatures = protocol.FeaturePortCheck | protocol.FeatureEcho
+// features is what this server does beyond RB3Enhanced's protocol, as band3 is told.
+func (s *Server) features() uint32 {
+	f := uint32(protocol.FeaturePortCheck | protocol.FeatureEcho)
+	if s.cfg.SongNames != nil {
+		f |= protocol.FeatureSongNames
+	}
+	return f
+}
 
 // turnAway sends a last frame, then waits a little for the game to hang up
 // (both RB3Enhanced and band3 do on a ServerHello that doesn't allow them)
@@ -369,7 +383,7 @@ func (c *conn) loginWith(body []byte) {
 	c.sendFrame(protocol.EncodeLoggedIn(protocol.LoggedIn{PublicIP: c.public, Code: code}))
 	if c.band3 {
 		// band3's own packet; RB3Enhanced would hang up on a type it doesn't know
-		c.sendFrame(protocol.EncodeServerFeatures(protocol.ServerFeatures{Features: serverFeatures}))
+		c.sendFrame(protocol.EncodeServerFeatures(protocol.ServerFeatures{Features: c.s.features()}))
 	}
 }
 
@@ -478,6 +492,29 @@ func (c *conn) echo(body []byte) {
 	}
 	c.echoes++
 	c.sendFrame(protocol.EncodeEchoReply(protocol.EchoReply{Sequence: request.Sequence}))
+}
+
+// songName hands a song's title and artist to the store, logged in or not:
+// up to SongNameLimit a connection. Nothing goes back to the game.
+func (c *conn) songName(body []byte) {
+	n, ok := protocol.DecodeSongName(body)
+	if !ok {
+		c.close(fmt.Sprintf("short SongName (%d bytes)", len(body)))
+		return
+	}
+	if c.songNames >= SongNameLimit {
+		if c.songNames == SongNameLimit {
+			c.s.logf("song name from %s: over %d, ignored from now on", c.name(), SongNameLimit)
+		}
+		c.songNames = SongNameLimit + 1
+		return
+	}
+	c.songNames++
+	if err := c.s.cfg.SongNames.Report(c.ip, n.SongID, n.Title, n.Artist, c.s.cfg.Now()); err != nil {
+		c.s.logf("song name from %s: %d %q by %q not taken: %v", c.name(), n.SongID, n.Title, n.Artist, err)
+		return
+	}
+	c.s.logf("song name from %s: %d %q by %q", c.name(), n.SongID, n.Title, n.Artist)
 }
 
 // portCheck sends the token back in one UDP datagram to the port asked for, on

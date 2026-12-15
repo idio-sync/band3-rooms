@@ -60,6 +60,7 @@ const (
 	ServerInfoType       = 0xB2 // server to client, after ServerHello
 	EchoRequestType      = 0xB3 // client to server
 	EchoReplyType        = 0xB4 // server to client
+	SongNameType         = 0xB5 // client to server
 )
 
 // ServerFeatures.Features and ServerInfo.Features: what the server does beyond
@@ -67,6 +68,7 @@ const (
 const (
 	FeaturePortCheck = 1 << 0
 	FeatureEcho      = 1 << 1 // answers EchoRequest, with or without a login
+	FeatureSongNames = 1 << 2 // takes SongName, with or without a login
 )
 
 // A port check's token, and the UDP datagram it comes back in: ProbeMagic, then
@@ -100,12 +102,15 @@ const (
 	portCheckSize    = 2 + TokenSize
 	serverInfoSize   = 4 + ServerVersionField
 	echoSize         = 4
+	songNameSize     = 4 + SongTextField + SongTextField
 
 	gamertagField = 16
 	versionField  = 0x30
 	languageField = 3
 	// ServerInfo's version: up to 31 characters and a NUL
 	ServerVersionField = 0x20
+	// SongName's title and artist: up to 255 bytes of UTF-8 and a NUL each
+	SongTextField = 0x100
 )
 
 type ClientHello struct {
@@ -177,6 +182,16 @@ type EchoRequest struct {
 
 type EchoReply struct {
 	Sequence uint32
+}
+
+// SongName tells the server a song's title and artist for its numeric ID, the
+// one GoCentral keeps scores under, so a status page can name songs that aren't
+// on the disc. band3 sends it for each song it uploads a score for, to a server
+// that said it takes them (FeatureSongNames).
+type SongName struct {
+	SongID uint32
+	Title  string
+	Artist string
 }
 
 // PortCheckRequest asks the server to send ProbeMagic and Token in one UDP
@@ -495,6 +510,24 @@ func DecodeEchoReply(body []byte) (r EchoReply, ok bool) {
 		return r, false
 	}
 	return EchoReply{Sequence: binary.BigEndian.Uint32(body)}, true
+}
+
+func EncodeSongName(n SongName) []byte {
+	body := make([]byte, 0, songNameSize)
+	body = binary.BigEndian.AppendUint32(body, n.SongID)
+	body = append(body, cstr(n.Title, SongTextField)...)
+	body = append(body, cstr(n.Artist, SongTextField)...)
+	return Frame(SongNameType, body)
+}
+
+func DecodeSongName(body []byte) (n SongName, ok bool) {
+	if len(body) < songNameSize {
+		return n, false
+	}
+	n.SongID = binary.BigEndian.Uint32(body)
+	n.Title = text(body[4 : 4+SongTextField])
+	n.Artist = text(body[4+SongTextField : 4+2*SongTextField])
+	return n, true
 }
 
 // PortProbe is the datagram a port check sends: not a frame, just the magic

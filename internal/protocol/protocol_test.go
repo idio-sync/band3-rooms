@@ -215,6 +215,22 @@ func TestGoldenEcho(t *testing.T) {
 	}
 }
 
+func TestGoldenSongName(t *testing.T) {
+	g := readGolden(t)
+	n := roundtrip(t, g["song_name"], SongNameType, DecodeSongName, EncodeSongName)
+	if n != (SongName{SongID: 1005740, Title: "First Date", Artist: "blink-182"}) {
+		t.Fatalf("%+v", n)
+	}
+	// text too long for its field keeps room for its NUL
+	_, body := splitFrame(t, EncodeSongName(SongName{Title: strings.Repeat("t", 300), Artist: "a"}))
+	if n, _ := DecodeSongName(body); n.Title != strings.Repeat("t", SongTextField-1) || n.Artist != "a" {
+		t.Fatalf("%+v", n)
+	}
+	if len(body) > MaxBody {
+		t.Fatal("over MaxBody")
+	}
+}
+
 func TestGoldenPortCheckProbe(t *testing.T) {
 	g := readGolden(t)
 	if got := PortProbe(goldenKey); !bytes.Equal(got, g["port_check_probe"]) {
@@ -234,7 +250,8 @@ func TestGoldenPortCheckProbe(t *testing.T) {
 
 // band3's packets keep clear of RB3Enhanced's types, both directions' of them.
 func TestBand3TypesAreClearOfRB3Enhanceds(t *testing.T) {
-	for _, typ := range []uint8{ServerFeaturesType, PortCheckRequestType} {
+	for _, typ := range []uint8{ServerFeaturesType, PortCheckRequestType, ServerInfoType, EchoRequestType,
+		EchoReplyType, SongNameType} {
 		for _, theirs := range []uint8{ClientHelloType, ClientLoginType, PongType, JoinRequestType,
 			ServerHelloType, LoggedInType, PingType, JoinResponseType, JoinDeniedType, NATPunchType} {
 			if typ == theirs {
@@ -305,7 +322,7 @@ func TestGoldenAllVectorsKnown(t *testing.T) {
 		"ping": true, "pong": true, "proof": true, "xuid_host": true, "xuid_joiner": true,
 		"xuid_User": true, "sha1_abc": true, "hmac_rfc2202_1": true, "hmac_rfc2202_2": true,
 		"server_features": true, "port_check_request": true, "port_check_probe": true,
-		"server_info": true, "echo_request": true, "echo_reply": true,
+		"server_info": true, "echo_request": true, "echo_reply": true, "song_name": true,
 	}
 	for name := range readGolden(t) {
 		if !known[name] {

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -271,15 +273,15 @@ func TestWebEndpoints(t *testing.T) {
 	defer srv.Shutdown(context.Background())
 	o := options{health: "127.0.0.1:1", stats: "127.0.0.1:2"}
 	o.cfg.Version = "v1"
-	if eps := webEndpoints(o, srv); len(eps) != 2 || eps[0].what != "health" || eps[1].what != "stats" {
+	if eps := webEndpoints(o, srv, nil); len(eps) != 2 || eps[0].what != "health" || eps[1].what != "stats" {
 		t.Fatalf("%+v", eps)
 	}
-	if eps := webEndpoints(options{}, srv); len(eps) != 0 {
+	if eps := webEndpoints(options{}, srv, nil); len(eps) != 0 {
 		t.Fatalf("on by default: %+v", eps)
 	}
 	// on one address, one listener answers both
 	o.stats = o.health
-	eps := webEndpoints(o, srv)
+	eps := webEndpoints(o, srv, nil)
 	if len(eps) != 1 || eps[0].what != "health and stats" {
 		t.Fatalf("%+v", eps)
 	}
@@ -295,5 +297,90 @@ func TestWebEndpoints(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != 200 {
 		t.Fatal(resp.Status)
+	}
+}
+
+func TestSongsEndpoint(t *testing.T) {
+	srv, err := server.New(server.Config{FrameGap: time.Millisecond}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Shutdown(context.Background())
+	dir := t.TempDir()
+	block := filepath.Join(dir, "block.txt")
+	if err := os.WriteFile(block, []byte("nope\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o := options{stats: "127.0.0.1:2", songNames: filepath.Join(dir, "names.json"), songNamesBlocklist: block,
+		songNamesPerHour: 5}
+	names, err := openSongNames(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(o.songNames); err != nil {
+		t.Fatal("not written at start:", err)
+	}
+	from := netip.MustParseAddr("203.0.113.9")
+	if err := names.Report(from, 1005740, "First Date", "blink-182", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := names.Report(from, 7, "nope", "x", time.Now()); err == nil {
+		t.Fatal("the blocklist wasn't read")
+	}
+	eps := webEndpoints(o, srv, names)
+	if len(eps) != 1 || eps[0].what != "stats and song names" {
+		t.Fatalf("%+v", eps)
+	}
+	ts := httptest.NewServer(eps[0].handler)
+	defer ts.Close()
+	get := func(query string) (int, string) {
+		resp, err := http.Get(ts.URL + "/songs" + query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, strings.TrimSpace(string(body))
+	}
+	if code, body := get("?ids=1005740,%202"); code != 200 || body != `{"1005740":{"name":"First Date","artist":"blink-182"}}` {
+		t.Fatal(code, body)
+	}
+	if code, body := get(""); code != 200 || body != "{}" {
+		t.Fatal(code, body)
+	}
+	for _, bad := range []string{"?ids=x", "?ids=0", "?ids=99999999999", "?ids=" + strings.Repeat("1,", MaxSongIDs+1)} {
+		if code, _ := get(bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	// without a store there's no /songs
+	plain := httptest.NewServer(webEndpoints(options{stats: "127.0.0.1:2"}, srv, nil)[0].handler)
+	defer plain.Close()
+	resp, err := http.Get(plain.URL + "/songs?ids=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatal(resp.Status)
+	}
+}
+
+func TestSongNamesSettings(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	o, err := parseArgs([]string{"-require-proof=false"}, env(map[string]string{
+		"ROOMS_SONG_NAMES": "/var/lib/band3-rooms/song-names.json", "ROOMS_SONG_NAMES_PER_HOUR": "30",
+	}), io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.songNames != "/var/lib/band3-rooms/song-names.json" || o.songNamesPerHour != 30 {
+		t.Fatalf("%+v", o)
+	}
+	if _, err := parseArgs([]string{"-require-proof=false", "-song-names-blocklist", "x"}, env(nil), io.Discard); err == nil {
+		t.Fatal("a blocklist without a store was taken")
+	}
+	if _, err := parseArgs([]string{"-require-proof=false", "-song-names-per-hour", "0"}, env(nil), io.Discard); err == nil {
+		t.Fatal("0 an hour was taken")
 	}
 }

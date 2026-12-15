@@ -200,6 +200,29 @@ the server's info, and band3 sends echoes only to a server that said it answers 
 anything else an echo is an unknown packet. Older band3 builds that log in are sent the info
 too, and ignore it. A connection is answered 32 echoes; more are ignored.
 
+## Song names
+
+GoCentral keeps scores under numeric song IDs only, so a status page can name the disc's
+songs from a list but not DLC, Rock Band Network songs or customs, whose IDs no list covers.
+With `-song-names` set, the server tells band3 (in its `0xB2` info) that it takes song names,
+and band3 sends one (type `0xB5`: the ID, then the title and the artist, 256 bytes each,
+NUL-padded UTF-8) for each song it uploads a score for to the GoCentral server at the same
+host name. It connects for that alone, says hello, sends the names and hangs up: no login, no
+code, and the player needn't have Rooms turned on. Nothing is sent back.
+
+Anyone can send a name, so each one is a vote: an IP address counts once per song (sending
+another name moves its vote), and `GET /songs` gives out the name most addresses sent, the
+first one sent between equals. A title or artist is trimmed, its runs of spaces folded and its
+control characters dropped, and turned away when it's empty, over 120 characters or holds a
+word from `-song-names-blocklist`. One address may send `-song-names-per-hour` names an hour
+and one connection 64; a song keeps at most 8 different names, and the store 200,000 songs.
+
+The names are kept in the `-song-names` file (JSON, written every 30 seconds when something
+changed, and on the way out). It holds addresses only as salted hashes, the salt in the file.
+`GET /songs?ids=1005740,2136648770` on the stats endpoint answers
+`{"1005740":{"name":"First Date","artist":"blink-182"}}`, leaving out IDs it has no name for;
+up to 100 IDs a request.
+
 ## Settings
 
 Each setting is a flag and an environment variable; the flag wins. Times take Go durations
@@ -223,6 +246,9 @@ Each setting is a flag and an environment variable; the flag wins. Times take Go
 | `-ip-join-misses` | `ROOMS_IP_JOIN_MISSES` | `20` | failed joins all connections from one IP address may make per minute |
 | `-health` | `ROOMS_HEALTH` | | `host:port` for the health endpoint; off when blank (the Docker image sets `127.0.0.1:19580`) |
 | `-stats` | `ROOMS_STATS` | | `host:port` for the stats endpoint, for a public status page; off when blank |
+| `-song-names` | `ROOMS_SONG_NAMES` | | a JSON file to keep the song names band3 sends in, served as `GET /songs` on the stats endpoint; off when blank ([Song names](#song-names)) |
+| `-song-names-blocklist` | `ROOMS_SONG_NAMES_BLOCKLIST` | | a file of words, one a line, a song name may not contain |
+| `-song-names-per-hour` | `ROOMS_SONG_NAMES_PER_HOUR` | `120` | song names one IP address may send an hour |
 | `-hex` | `ROOMS_HEX` | `false` | log every packet in and out in hex |
 | `-healthcheck` | | | ask a running server's health endpoint and exit 0 if it answers (Docker's `HEALTHCHECK`) |
 | `-version` | | | print the version and exit |
@@ -238,8 +264,9 @@ across all its connections and reconnections (`-ip-join-misses`). Each allows th
 minute, refilling steadily. Over either, joins are refused without looking the code up, so
 guessing on learns nothing. Joins that find their game don't count.
 
-Port checks are one per connection per 30 seconds ([The port check](#the-port-check)), and
-echoes 32 per connection ([The connection test](#the-connection-test)).
+Port checks are one per connection per 30 seconds ([The port check](#the-port-check)),
+echoes 32 per connection ([The connection test](#the-connection-test)), and song names 64 per
+connection and `-song-names-per-hour` per address ([Song names](#song-names)).
 
 Also: packets over 774 bytes (the protocol's limit), or anything that isn't the protocol,
 close the connection. So do anything but a hello first, no login within `-login-timeout`,
@@ -263,8 +290,8 @@ One line per event on stdout, nothing on disk:
 ```
 
 Other lines: `refuse` (over a connection limit), `turn away` (version), `bad proof`,
-`ping timeout`, `port check from ...: too soon` (and the like, for checks ignored), and
-`close` with its reason.
+`ping timeout`, `port check from ...: too soon` (and the like, for checks ignored),
+`song name from ...` (and `not taken` with why), and `close` with its reason.
 
 ## Health
 
@@ -288,7 +315,7 @@ set to the same address as `-health`, one listener answers both.
   checks band3's port ([The port check](#the-port-check)) and answers its connection test
   ([The connection test](#the-connection-test)), and that's all.
 - Presence, friends lists, or joining from outside the game (the protocol's join type 1).
-- Persistence: codes that survive a reconnect or a restart.
+- Persistence: codes that survive a reconnect or a restart (song names are the one thing kept).
 - Checking real Xbox 360s' signed proofs.
 
 ## Development

@@ -63,6 +63,15 @@ type Config struct {
 	Now func() time.Time
 	// Sends a port check's datagram; tests set it. nil means a UDP socket of its own each time.
 	SendProbe func(to netip.AddrPort, data []byte) error
+
+	// Where band3's SongName packets go (songnames.Store); nil: the server
+	// doesn't take them, and doesn't tell band3 it does.
+	SongNames SongNameSink
+}
+
+// SongNameSink takes the song names games send, from the address they came from.
+type SongNameSink interface {
+	Report(from netip.Addr, id uint32, title, artist string, now time.Time) error
 }
 
 const (
@@ -80,6 +89,9 @@ const (
 	// echoes a connection is answered; more are ignored (band3's connection
 	// test sends a handful)
 	EchoLimit = 32
+	// song names a connection may send; more are ignored (the store has its
+	// own hourly limit per address)
+	SongNameLimit = 64
 )
 
 // Band3Version is how band3's hello version starts (case aside): band3 is told

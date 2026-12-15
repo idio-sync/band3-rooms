@@ -16,8 +16,10 @@ ExecStart=/usr/local/bin/band3-rooms
 Restart=always
 RestartSec=5
 
-# It needs no files and no privileges: port 19532 is above 1024
+# It needs no privileges (port 19532 is above 1024), and no files but the song
+# names (ROOMS_SONG_NAMES), which it may keep in /var/lib/band3-rooms
 DynamicUser=yes
+StateDirectory=band3-rooms
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict

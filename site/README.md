@@ -1,22 +1,24 @@
 # rockband.idiosynchronic.com status page
 
 One static page that shows whether band3's two servers on the VM are up, GoCentral's
-numbers and most popular songs. Caddy serves it and passes two
+numbers and most popular songs. Caddy serves it and passes three
 read-only JSON calls through to the servers on the same machine:
 
 | Path | Goes to | |
 |---|---|---|
 | `/api/stats` | GoCentral's `GET /stats` on `127.0.0.1:8080` | scores, machines, setlists, characters, bands, active gatherings, top 3 songs |
 | `/api/rooms` | band3-rooms' `GET /stats` on `127.0.0.1:19533` (`ROOMS_STATS`) | players online, open rooms (the page doesn't show the version) |
+| `/api/songs?ids=` | band3-rooms' `GET /songs` on the same address (`ROOMS_SONG_NAMES`) | names band3 players sent for song IDs (band3-rooms' README, Song names) |
 
 Nothing else of GoCentral's REST API (which has admin endpoints) is reachable: any other
 `/api/` path is a 404, anything but GET under `/api/` is a 405, and the upstreams only ever
-see `GET /stats` with no query, cookies or `Authorization`.
+see `GET /stats` with no query (or band3-rooms `GET /songs` with only `ids`), and no cookies or
+`Authorization`.
 
 | File | |
 |---|---|
 | `index.html` | the page: inline CSS and JS, no build step. Polls both calls every 30 s; a failed call shows that server offline and leaves the rest |
-| `songs.json` | song names for GoCentral's numeric IDs; an ID not in it shows as "Song #ID" |
+| `songs.json` | song names for GoCentral's numeric IDs; an ID not in it is asked of `/api/songs`, and one neither knows shows as "Song #ID" |
 | `Caddyfile` | `/etc/caddy/Caddyfile` on the VM |
 | `deploy.ps1` | copies the page (and the Caddyfile) to the VM and reloads Caddy |
 | `tools/make_songs_json.py` | makes `songs.json` |
@@ -82,6 +84,10 @@ Once, on the VM (not done yet):
 3. Turn on band3-rooms' stats endpoint: add `ROOMS_STATS=127.0.0.1:19533` to
    `/etc/band3-rooms.env`, with a band3-rooms build that has it, then
    `sudo systemctl restart band3-rooms`.
+4. For the names band3 players send (customs and DLC songs.json doesn't have): add
+   `ROOMS_SONG_NAMES=/var/lib/band3-rooms/song-names.json` (and, if wanted,
+   `ROOMS_SONG_NAMES_BLOCKLIST=` a word list) to `/etc/band3-rooms.env`, with a band3-rooms
+   build that has it and the unit's `StateDirectory=band3-rooms`, then restart it.
 
 Then, from Windows, at the repo root:
 

@@ -15,33 +15,40 @@ import (
 
 // options is what the command line and environment set.
 type options struct {
-	cfg         server.Config
-	listen      string
-	health      string
-	stats       string
-	healthcheck bool
-	version     bool
+	cfg    server.Config
+	listen string
+	health string
+	stats  string
+	// song names: the store's file (empty: off), a blocklist file, names an address may send an hour
+	songNames          string
+	songNamesBlocklist string
+	songNamesPerHour   int
+	healthcheck        bool
+	version            bool
 }
 
 // envNames maps each flag that has one to its environment variable.
 var envNames = map[string]string{
-	"listen":           "ROOMS_LISTEN",
-	"address":          "ROOMS_ADDRESS",
-	"require-proof":    "ROOMS_REQUIRE_PROOF",
-	"allow-consoles":   "ROOMS_ALLOW_CONSOLES",
-	"ping":             "ROOMS_PING",
-	"timeout":          "ROOMS_TIMEOUT",
-	"login-timeout":    "ROOMS_LOGIN_TIMEOUT",
-	"max-conns":        "ROOMS_MAX_CONNS",
-	"max-conns-per-ip": "ROOMS_MAX_CONNS_PER_IP",
-	"conn-join-misses": "ROOMS_CONN_JOIN_MISSES",
-	"ip-join-misses":   "ROOMS_IP_JOIN_MISSES",
-	"allow-versions":   "ROOMS_ALLOW_VERSIONS",
-	"deny-versions":    "ROOMS_DENY_VERSIONS",
-	"lan-public-ip":    "ROOMS_LAN_PUBLIC_IP",
-	"health":           "ROOMS_HEALTH",
-	"stats":            "ROOMS_STATS",
-	"hex":              "ROOMS_HEX",
+	"listen":               "ROOMS_LISTEN",
+	"address":              "ROOMS_ADDRESS",
+	"require-proof":        "ROOMS_REQUIRE_PROOF",
+	"allow-consoles":       "ROOMS_ALLOW_CONSOLES",
+	"ping":                 "ROOMS_PING",
+	"timeout":              "ROOMS_TIMEOUT",
+	"login-timeout":        "ROOMS_LOGIN_TIMEOUT",
+	"max-conns":            "ROOMS_MAX_CONNS",
+	"max-conns-per-ip":     "ROOMS_MAX_CONNS_PER_IP",
+	"conn-join-misses":     "ROOMS_CONN_JOIN_MISSES",
+	"ip-join-misses":       "ROOMS_IP_JOIN_MISSES",
+	"allow-versions":       "ROOMS_ALLOW_VERSIONS",
+	"deny-versions":        "ROOMS_DENY_VERSIONS",
+	"lan-public-ip":        "ROOMS_LAN_PUBLIC_IP",
+	"health":               "ROOMS_HEALTH",
+	"stats":                "ROOMS_STATS",
+	"hex":                  "ROOMS_HEX",
+	"song-names":           "ROOMS_SONG_NAMES",
+	"song-names-blocklist": "ROOMS_SONG_NAMES_BLOCKLIST",
+	"song-names-per-hour":  "ROOMS_SONG_NAMES_PER_HOUR",
 }
 
 // parseArgs reads settings from the environment, then the command line, which wins.
@@ -78,6 +85,12 @@ func parseArgs(args []string, getenv func(string) string, out io.Writer) (option
 	fs.StringVar(&o.stats, "stats", "",
 		"host:port for an HTTP stats endpoint (GET /stats: version, players online, open rooms), "+
 			"for a status page; keep it on localhost behind a proxy; empty: off")
+	fs.StringVar(&o.songNames, "song-names", "",
+		"a JSON file to keep the song names band3 sends (for the songs GoCentral has scores for) in, "+
+			"served by the stats endpoint's GET /songs?ids=; empty: band3 isn't asked for them")
+	fs.StringVar(&o.songNamesBlocklist, "song-names-blocklist", "",
+		"a file of words (one a line) a song name may not contain; empty: none")
+	fs.IntVar(&o.songNamesPerHour, "song-names-per-hour", 120, "song names one IP address may send an hour")
 	fs.BoolVar(&c.Hex, "hex", false, "log every frame in and out in hex")
 	fs.BoolVar(&o.healthcheck, "healthcheck", false, "check the -health endpoint of a running server and exit 0 if it's up")
 	fs.BoolVar(&o.version, "version", false, "print the version and exit")
@@ -116,6 +129,12 @@ func parseArgs(args []string, getenv func(string) string, out io.Writer) (option
 	}
 	if err := o.cfg.Validate(); err != nil {
 		return o, err
+	}
+	if o.songNamesPerHour < 1 {
+		return o, errors.New("-song-names-per-hour must be at least 1")
+	}
+	if o.songNamesBlocklist != "" && o.songNames == "" {
+		return o, errors.New("-song-names-blocklist needs -song-names")
 	}
 	return o, nil
 }

@@ -3,8 +3,9 @@
 # Static files, plus two read-only JSON calls passed through to the servers on
 # this machine. Nothing else of GoCentral's REST API (which has admin endpoints)
 # is reachable: /api/stats goes to GoCentral's GET /stats only, /api/rooms to
-# band3-rooms' GET /stats (ROOMS_STATS) only, any other /api/ path is a 404,
-# and anything but GET under /api/ is a 405.
+# band3-rooms' GET /stats (ROOMS_STATS) only, /api/songs to band3-rooms' GET
+# /songs (the song names band3 sends, ROOMS_SONG_NAMES) with only its ids
+# query, any other /api/ path is a 404, and anything but GET under /api/ is a 405.
 #
 # The {$NAME:default} placeholders are for testing this same file locally
 # (site/README.md); on the VM none are set and the defaults apply.
@@ -34,6 +35,14 @@
 				# the whole path and query are replaced: GoCentral only ever sees GET /stats
 				rewrite * /stats?
 				reverse_proxy {$GOCENTRAL_UPSTREAM:127.0.0.1:8080} {
+					header_up -Authorization
+					header_up -Cookie
+				}
+			}
+			handle /api/songs {
+				# only the ids go through
+				rewrite * /songs?ids={query.ids}
+				reverse_proxy {$ROOMS_UPSTREAM:127.0.0.1:19533} {
 					header_up -Authorization
 					header_up -Cookie
 				}

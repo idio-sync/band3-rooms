@@ -3,21 +3,26 @@
 Imports the encode/decode functions from band3's tools/liveless_rooms_mock.py (the
 codec held to the same golden vectors as band3's C++ client), logs two games in
 (one band3, one RB3Enhanced), has the band3 one time an echo and check a port on
-this machine, and has the second join the first by code, then miss one. Exits non-zero on any
-surprise. The server has to be on this machine, since the port check's datagram
+this machine, and has the second join the first by code, then miss one. With --stats, a third
+connection sends a song name as band3 does (hello, the name, hang up) and reads it back from
+GET /songs. Exits non-zero on any surprise. The server has to be on this machine, since the port check's datagram
 comes back to the address the game connected from.
 
   go build -o band3-rooms ./cmd/band3-rooms
-  ./band3-rooms -address 127.0.0.1 -listen 127.0.0.1:19532
-  python scripts/crosscheck.py ../band3_recomp --address 127.0.0.1
+  ./band3-rooms -address 127.0.0.1 -listen 127.0.0.1:19532 \
+      -stats 127.0.0.1:19533 -song-names /tmp/song-names.json
+  python scripts/crosscheck.py ../band3_recomp --address 127.0.0.1 --stats 127.0.0.1:19533
 
 Standard library only.
 """
 
 import argparse
+import json
 import os
 import socket
 import sys
+import time
+import urllib.request
 
 
 def main(argv):
@@ -27,6 +32,8 @@ def main(argv):
     parser.add_argument("--port", type=int, default=19532)
     parser.add_argument("--address", default="127.0.0.1",
                         help="what the logins are signed for: the server's -address")
+    parser.add_argument("--stats", help="the server's -stats host:port: send a song name and read it "
+                                        "back from GET /songs (the server needs -song-names)")
     args = parser.parse_args(argv)
     sys.path.insert(0, os.path.join(args.band3, "tools"))
     import liveless_rooms_mock as rooms
@@ -120,6 +127,33 @@ def main(argv):
     joiner.expect(rooms.JOIN_DENIED, rooms.decode_join_denied)
     host.sock.close()
     joiner.sock.close()
+
+    if args.stats:
+        # as band3 sends them: hello, the info says names are taken, the name, hang up
+        names = Game("names")
+        names.send(rooms.encode_client_hello(rooms.ClientHello(True, "eng", "idio-sync/band3 crosscheck")))
+        names.expect(rooms.SERVER_HELLO, rooms.decode_server_hello)
+        info = names.expect(rooms.SERVER_INFO, rooms.decode_server_info)
+        if not info.features & rooms.FEATURE_SONG_NAMES:
+            raise SystemExit(f"server info {info}: no song names (is -song-names set?)")
+        song = rooms.SongName(1005740, "First Date", "blink-182")
+        names.send(rooms.encode_song_name(song))
+        names.sock.shutdown(socket.SHUT_WR)
+        while names.sock.recv(4096):
+            pass
+        names.sock.close()
+        url = f"http://{args.stats}/songs?ids={song.song_id}"
+        deadline = time.monotonic() + 5
+        while True:
+            with urllib.request.urlopen(url, timeout=5) as r:
+                got = json.load(r)
+            if got.get(str(song.song_id)) == {"name": song.title, "artist": song.artist}:
+                print(f"names <- GET /songs: {got}")
+                break
+            if time.monotonic() > deadline:
+                raise SystemExit(f"GET /songs answered {got}")
+            time.sleep(0.1)
+
     print("crosscheck passed")
     return 0
 
