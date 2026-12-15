@@ -24,7 +24,8 @@
 	}
 
 	handle /api/* {
-		header Cache-Control no-store
+		# no-store unless the upstream says otherwise (/songs is good for a minute)
+		header ?Cache-Control no-store
 		# route keeps these in the order written
 		route {
 			@notGet not method GET
