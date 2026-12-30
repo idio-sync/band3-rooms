@@ -2,16 +2,17 @@
 
 One static page that shows whether band3's two servers on the VM are up, GoCentral's
 numbers and most popular songs. Caddy serves it and passes three
-read-only JSON calls through to the servers on the same machine:
+read-only JSON calls, and band3's bug reports, through to the servers on the same machine:
 
 | Path | Goes to | |
 |---|---|---|
 | `/api/stats` | GoCentral's `GET /stats` on `127.0.0.1:8080` | scores, machines, setlists, characters, bands, active gatherings, top 3 songs |
 | `/api/rooms` | band3-rooms' `GET /stats` on `127.0.0.1:19533` (`ROOMS_STATS`) | players online, open rooms (the page doesn't show the version) |
 | `/api/songs?ids=` | band3-rooms' `GET /songs` on the same address (`ROOMS_SONG_NAMES`) | names band3 players sent for song IDs (band3-rooms' README, Song names) |
+| `POST /api/reports` | band3-reports' `POST /reports` on `127.0.0.1:19534` (`REPORTS_LISTEN`) | bug reports from band3, at most 2 MB (band3-rooms' README, Bug reports); its `/stats` isn't reachable |
 
 Nothing else of GoCentral's REST API (which has admin endpoints) is reachable: any other
-`/api/` path is a 404, anything but GET under `/api/` is a 405, and the upstreams only ever
+`/api/` path is a 404, anything else but GET under `/api/` is a 405, and the upstreams only ever
 see `GET /stats` with no query (or band3-rooms `GET /songs` with only `ids`), and no cookies or
 `Authorization`.
 

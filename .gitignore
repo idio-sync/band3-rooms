@@ -3,3 +3,7 @@
 .env
 site/.screenshots/
 __pycache__/
+/band3-reports
+/band3-reports.exe
+/key.pem
+/reports-test/

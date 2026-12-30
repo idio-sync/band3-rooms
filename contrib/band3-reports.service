@@ -1,0 +1,45 @@
+# band3-reports as a systemd service, beside band3-rooms.
+# Install: the binary at /usr/local/bin/band3-reports, its settings in
+# /etc/band3-reports.env (contrib/band3-reports.env), the GitHub App's private
+# key at /etc/band3-reports.pem (owned by root, mode 600), this file in
+# /etc/systemd/system/, then: systemctl enable --now band3-reports
+# Logs: journalctl -u band3-reports
+
+[Unit]
+Description=band3-reports, takes band3's bug reports to GitHub
+Documentation=https://github.com/idio-sync/band3-rooms
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/band3-reports.env
+# the key, which only root can read, handed to the service
+LoadCredential=app-key:/etc/band3-reports.pem
+Environment=REPORTS_APP_KEY=%d/app-key
+Environment=REPORTS_DIR=/var/lib/band3-reports
+ExecStart=/usr/local/bin/band3-reports
+Restart=always
+RestartSec=30
+
+# It writes nowhere but its own folder, and shares nothing with band3-rooms
+DynamicUser=yes
+StateDirectory=band3-reports
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

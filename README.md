@@ -223,6 +223,48 @@ changed, and on the way out). It holds addresses only as salted hashes, the salt
 `{"1005740":{"name":"First Date","artist":"blink-182"}}`, leaving out IDs it has no name for;
 up to 100 IDs a request.
 
+## Bug reports
+
+`band3-reports` is a second program here, for whoever runs band3's own server; Rooms doesn't
+need it. It takes the reports band3's **Report a Bug** sends, and passes each on to a private
+GitHub repository: the zip as a file of that month's release, and an issue linking it.
+
+- It answers with the report's number as soon as the report is on its disk. If GitHub can't be
+  reached, reports wait there.
+- A crash seen before gets a comment on its issue instead of a new one. After ten, only the
+  count goes up. If the crash comes from a nightly made after the day its issue was closed as
+  completed, the issue reopens with the label `regressed`.
+- Zips are deleted after 90 days, unless their issue has the label `keep-files`.
+- One address may send 5 reports in 24 hours. Addresses are held in memory for that only, and
+  aren't logged or passed on.
+- 500 MB may wait on disk, and 250 MB is passed on in a month. Over that, reports wait for the
+  next month. If any waits longer than a day, an issue says so.
+- Everything a player wrote is shown in issues as plain text, in code blocks.
+
+To set it up:
+
+1. Make a private repository, with a README (a release needs a commit to point to).
+2. Make a GitHub App (Settings > Developer settings > GitHub Apps > New GitHub App) with
+   **Webhook** off and two repository permissions, **Contents** and **Issues**, both Read and
+   write. Install it on that repository only, and generate a private key for it.
+3. On the server, put the `band3-reports` binary, `contrib/band3-reports.service` and
+   `contrib/band3-reports.env` where the service file says, with the key as
+   `/etc/band3-reports.pem`. Fill in the repository and the app's ID in the env file.
+4. `systemctl enable --now band3-reports`, and have the web server pass `POST /api/reports` to it
+   ([site/Caddyfile](site/Caddyfile)).
+
+`curl 127.0.0.1:19534/stats`, on the server, says how many reports came in, are waiting and were
+refused, and what was sent this month.
+
+To try it without GitHub, in two windows:
+
+```sh
+go run ./internal/reports/fakegithub/run -key key.pem      # its issues: http://127.0.0.1:19535/
+go run ./cmd/band3-reports -github-api http://127.0.0.1:19535 -repo someone/reports -app-id 1 -app-key key.pem -dir reports-test
+```
+
+Then start band3 with `--report_url=http://127.0.0.1:19534/reports`.
+
 ## Settings
 
 Each setting is a flag and an environment variable; the flag wins. Times take Go durations

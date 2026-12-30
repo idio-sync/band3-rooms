@@ -5,7 +5,9 @@
 # is reachable: /api/stats goes to GoCentral's GET /stats only, /api/rooms to
 # band3-rooms' GET /stats (ROOMS_STATS) only, /api/songs to band3-rooms' GET
 # /songs (the song names band3 sends, ROOMS_SONG_NAMES) with only its ids
-# query, any other /api/ path is a 404, and anything but GET under /api/ is a 405.
+# query, any other /api/ path is a 404, and anything but GET under /api/ is a 405,
+# except POST /api/reports: a bug report from band3, at most 2 MB, for
+# band3-reports. There's no access log, so none of who sent it.
 #
 # The {$NAME:default} placeholders are for testing this same file locally
 # (site/README.md); on the VM none are set and the defaults apply.
@@ -28,6 +30,21 @@
 		header ?Cache-Control no-store
 		# route keeps these in the order written
 		route {
+			@report {
+				method POST
+				path /api/reports
+			}
+			handle @report {
+				request_body {
+					max_size 2MB
+				}
+				rewrite * /reports?
+				reverse_proxy {$REPORTS_UPSTREAM:127.0.0.1:19534} {
+					header_up -Authorization
+					header_up -Cookie
+				}
+			}
+
 			@notGet not method GET
 			header @notGet Allow GET
 			respond @notGet 405
