@@ -86,7 +86,12 @@ func title(r *Report) string {
 	if r.IsCrash() {
 		t := "Crash: " + kindName(r.Crash)
 		if parts := strings.Split(r.Signature, ":"); len(parts) > 1 {
-			t += " at " + parts[1]
+			// one of the game's functions, or an F and a hash for one of band3's
+			if strings.HasPrefix(parts[1], "F") {
+				t += " in band3 (" + parts[1] + ")"
+			} else {
+				t += " at " + parts[1]
+			}
 		}
 		return t
 	}

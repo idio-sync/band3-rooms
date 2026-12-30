@@ -481,6 +481,22 @@ func TestRepeats(t *testing.T) {
 	}
 }
 
+// A crash in band3's own code has a hash where one in the game's has an address.
+func TestCrashTitles(t *testing.T) {
+	for signature, want := range map[string]string{
+		"access-violation:82803F00:F0E887F8:00000000": "Crash: access violation at 82803F00",
+		"access-violation:FF80C0B1:F0E887F8:82270080": "Crash: access violation in band3 (FF80C0B1)",
+		"": "Crash: access violation",
+	} {
+		if got := title(&Report{Crash: "access-violation", Signature: signature}); got != want {
+			t.Errorf("%q: %q", signature, got)
+		}
+		if signature != "" && !signaturePattern.MatchString(signature) {
+			t.Errorf("%q is refused", signature)
+		}
+	}
+}
+
 func TestCrashWithoutSignature(t *testing.T) {
 	r := newRig(t)
 	for range 2 {
