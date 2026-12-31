@@ -3,169 +3,286 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050a2c">
 <title>band3 servers · rockband.idiosynchronic.com</title>
 <meta name="description" content="Status and stats for band3's GoCentral and Rooms servers at rockband.idiosynchronic.com.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect width='2' height='10' x='0' fill='%2322a851'/%3E%3Crect width='2' height='10' x='2' fill='%23e0393e'/%3E%3Crect width='2' height='10' x='4' fill='%23f2c12e'/%3E%3Crect width='2' height='10' x='6' fill='%232f7fe0'/%3E%3Crect width='2' height='10' x='8' fill='%23f08a24'/%3E%3C/svg%3E">
 <style>
+  /* Rock Band 3's menus, as band3's launcher draws them (its theme.h has the
+     same colours). Everything here is drawn in CSS and SVG: no game art. */
+  @font-face { font-family: Montserrat; font-weight: 600; font-display: swap; src: url("fonts/montserrat-semibold.woff2") format("woff2"); }
+  @font-face { font-family: Montserrat; font-weight: 800; font-display: swap; src: url("fonts/montserrat-extrabold.woff2") format("woff2"); }
   :root {
-    --bg: #f6f4ef;
-    --card: #ffffff;
-    --text: #1b1a1f;
-    --muted: #5e5b66;
-    --line: #e2ded5;
-    --accent: #a8164f;
-    --ok: #1d8a45;
-    --bad: #c42b31;
-    --wait: #8a8794;
-    --code-bg: #f1eee7;
-    --green: #22a851; --red: #e0393e; --yellow: #f2c12e; --blue: #2f7fe0; --orange: #f08a24;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #141318;
-      --card: #1d1c23;
-      --text: #ecebf0;
-      --muted: #a29fae;
-      --line: #2f2d38;
-      --accent: #ff6fa5;
-      --ok: #45c871;
-      --bad: #ff6b6b;
-      --wait: #8a8794;
-      --code-bg: #26242e;
-    }
+    color-scheme: dark;
+    --navy-deep: #02041a;
+    --navy: #050a2c;
+    --text: #f2f2f2;
+    --soft: #c9ccd6;
+    --muted: #a3aabb;
+    --yellow: #e6dc1f;
+    --on-yellow: #17170a;
+    --line: rgb(255 255 255 / .08);
+    --shade: rgb(0 0 0 / .42);
+    --good: #8fe08f;
+    --bad: #ff7d70;
+    --frame: #5a96dc;
+    --bar: linear-gradient(90deg, #aaa413 0, #d2ca19 12%, var(--yellow) 45%, #ded41d 70%, #a39d12 100%);
+    --strip: linear-gradient(90deg, #232324 0, #59595b 38%, #48484a 62%, #1d1d20 100%);
+    --band: linear-gradient(90deg, #2b6a86 0, #24566f 45%, #173a4d 100%);
+    --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 .8l2.1 4.7 5.1.5-3.8 3.4 1.1 5L8 11.8l-4.5 2.6 1.1-5L.8 6l5.1-.5z'/%3E%3C/svg%3E");
   }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; background: var(--navy-deep); }
   body {
     margin: 0;
-    background: var(--bg);
     color: var(--text);
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font: 600 16px/1.45 Montserrat, "Segoe UI", system-ui, sans-serif;
+    /* a faint scrollwork grain over a blue glow */
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' fill='none' stroke='%2393aaff' stroke-opacity='.045' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M20 90c40-60 110-50 112 0 1 34-44 40-48 10-2-18 20-24 26-10M132 90c30 30 90 20 100-30 6-32-38-44-46-14-4 16 14 26 24 14M232 60c40 0 60 30 60 60M60 250c-30-40 10-90 50-70 28 14 16 52-10 46-14-4-14-22 0-24M110 180c50-20 90 0 100 40 8 34-36 48-48 20-6-16 10-28 22-18M210 220c30 0 70 20 80 60M20 300c30-10 50 0 60 20M260 170c-20 10-24 34-6 40M150 280c10 20 40 24 56 8'/%3E%3C/svg%3E") 0 0 / 210px,
+      radial-gradient(1100px 620px at 32% 220px, #16277c 0, rgb(12 24 84 / .55) 45%, transparent 75%),
+      linear-gradient(var(--navy), var(--navy-deep) 900px);
+    background-repeat: repeat, no-repeat, no-repeat;
   }
-  .frets { display: flex; height: 6px; }
-  .frets span { flex: 1; }
-  .frets span:nth-child(1) { background: var(--green); }
-  .frets span:nth-child(2) { background: var(--red); }
-  .frets span:nth-child(3) { background: var(--yellow); }
-  .frets span:nth-child(4) { background: var(--blue); }
-  .frets span:nth-child(5) { background: var(--orange); }
-  main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
-  header.top { padding: 32px 0 8px; }
-  .eyebrow {
-    margin: 0;
-    font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--accent); font-weight: 700;
-  }
-  h1 {
-    margin: 4px 0 8px;
-    font-size: clamp(30px, 7vw, 44px); line-height: 1.1;
-    font-weight: 800; letter-spacing: -.02em;
-  }
-  .lede { margin: 0; color: var(--muted); max-width: 56ch; }
-  .updated { margin: 12px 0 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  section { margin: 36px 0; }
-  h2 {
-    margin: 0 0 14px;
-    font-size: 14px; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--muted); font-weight: 700;
-    display: flex; align-items: center; gap: 10px;
-  }
-  h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 16px 18px;
-  }
-  .status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
-  @media (max-width: 560px) { .status { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .status dt { font-size: 13px; color: var(--muted); }
-  .status dd { margin: 2px 0 0; min-height: 30px; display: flex; align-items: center; }
-  .status dd.num { font-size: 24px; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; }
-  .state { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 17px; color: var(--wait); }
-  .state::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
-  .state.on { color: var(--ok); }
-  .state.off { color: var(--bad); }
-  .state.on::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
-  @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .stat { margin: 0; }
-  .stat p { margin: 0; }
-  .stat .num { font-size: 30px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-  .stat .label { color: var(--muted); font-size: 14px; }
-  .stat .note { display: block; font-size: 12px; }
-  .songs { list-style: none; margin: 0; padding: 0; counter-reset: song; }
-  .songs li {
-    counter-increment: song;
-    display: grid; grid-template-columns: 34px 1fr; gap: 4px 12px; align-items: baseline;
-    padding: 12px 0; border-top: 1px solid var(--line);
-  }
-  .songs li:first-child { border-top: 0; padding-top: 2px; }
-  .songs li:last-child { padding-bottom: 2px; }
-  .songs li::before {
-    content: counter(song);
-    grid-row: span 2;
-    font-size: 26px; font-weight: 800; line-height: 1; color: var(--accent);
-    font-variant-numeric: tabular-nums;
-  }
-  .songs .title { font-weight: 700; overflow-wrap: anywhere; }
-  .songs .artist { font-weight: 400; color: var(--muted); }
-  .songs .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .songs .empty { display: block; color: var(--muted); padding: 2px 0; }
-  .songs .empty::before { content: none; }
-  a { color: var(--accent); text-underline-offset: 2px; }
-  footer { padding-top: 8px; padding-bottom: 40px; font-size: 14px; color: var(--muted); }
-  footer .rule { height: 1px; background: var(--line); margin-bottom: 18px; }
-  footer p { margin: 0 0 10px; }
+  h1, h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding-inline: 24px; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .none { color: var(--muted); padding: 12px 16px; }
+
+  /* the title and the status strip under it */
+  h1 {
+    padding-top: 28px;
+    font-size: clamp(32px, 10.2vw, 92px); line-height: 1; font-weight: 800; letter-spacing: -.03em; text-transform: uppercase;
+    color: rgb(205 208 220 / .46);
+  }
+  .strip { background: var(--strip); border-block: 1px solid #000; box-shadow: inset 0 1px rgb(255 255 255 / .12); }
+  .status { display: flex; flex-wrap: wrap; gap: 4px 36px; padding-block: 10px; }
+  .status div { display: flex; align-items: center; gap: 9px; }
+  .status dt { color: #dddde2; }
+  .status dd { font-weight: 800; white-space: nowrap; }
+  .state::before {
+    content: ""; display: inline-block; width: 18px; height: 8px; margin-right: 7px; border-radius: 2px; vertical-align: 2px;
+    background: currentColor;
+  }
+  .state { color: var(--soft); }
+  .state.on { color: #a9eca9; }
+  .state.off { color: #ffc9c3; }
+  .lede { padding: 16px 0 0; max-width: 62ch; color: var(--soft); }
+
+  /* a teal band heads a list, as in the game's settings and Music Library */
+  .band {
+    background: var(--band); box-shadow: inset 0 1px rgb(120 200 215 / .45);
+    padding: 7px 16px; font-size: 18px; font-weight: 800; text-transform: uppercase;
+  }
+  main > section, .columns { margin-top: 34px; }
+
+  /* the leaderboard screen: songs on the left, the song's scores on the right */
+  .board { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .picker { background: var(--shade); }
+  .picker input {
+    display: block; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line);
+    background: rgb(255 255 255 / .07); border-radius: 0;
+  }
+  .picker input::placeholder { color: var(--muted); opacity: 1; }
+  .picker input:focus-visible { outline-offset: -3px; }
+  .picker ul { position: relative; max-height: 338px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d83a3a rgb(255 255 255 / .06); }
+  .picker li + li { border-top: 1px solid var(--line); }
+  .picker li button {
+    display: block; width: 100%; padding: 8px 16px; border: 0; background: none; text-align: left; line-height: 1.3;
+    cursor: pointer; overflow-wrap: anywhere;
+  }
+  .picker li button:hover { background: rgb(230 220 31 / .16); }
+  .picker li button:focus-visible { outline-offset: -3px; }
+  .picker li button[aria-current] { background: var(--bar); color: var(--on-yellow); font-weight: 800; }
+  .picker .artist { display: block; font-size: 14px; font-weight: 600; }
+  .picker [aria-current] .artist { color: #2e2d0c; }
+  .artist { color: var(--muted); }
+  .song-head { font-size: clamp(28px, 4.4vw, 46px); line-height: 1.08; font-weight: 800; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
+  .song-by {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin-top: 10px; padding: 7px 16px;
+    background: var(--strip); box-shadow: inset 0 1px rgb(255 255 255 / .12); color: #e8e8ec; min-height: 38px;
+  }
+  .part-tabs { display: flex; flex-wrap: wrap; gap: 0 22px; padding: 8px 16px; background: rgb(120 124 150 / .22); }
+  .part-tabs button {
+    padding: 4px 0; border: 0; background: none; font-size: 18px; font-weight: 800; text-transform: uppercase;
+    color: #a9aebd; cursor: pointer;
+  }
+  .part-tabs button:hover { color: var(--text); }
+  .part-tabs button[aria-pressed="true"] { color: var(--text); }
+  .part-tabs button[aria-pressed="true"]::before {
+    content: ""; display: inline-block; width: 18px; height: 8px; margin-right: 8px; border-radius: 2px; vertical-align: 3px;
+    background: #2f7fe0;
+  }
+  .scores { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .scores td { padding: 9px 0 9px 16px; background: var(--shade); border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  .scores td:last-child { padding-right: 16px; }
+  .scores .rank { width: 2.6em; font-weight: 800; color: var(--muted); }
+  .scores .name { width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 18px; }
+  .scores .diff { color: var(--soft); }
+  .scores .score { text-align: right; font-size: 20px; font-weight: 800; }
+  /* first place gets the bar the game puts on the row you're on */
+  .scores tr.first { background: var(--bar); color: var(--on-yellow); }
+  .scores tr.first td { background: none; color: inherit; border-bottom-color: transparent; }
+  .scores tr.first .name { font-weight: 800; }
+  .stars {
+    display: inline-block; height: 15px; width: calc(var(--n) * 16px); background: #d6d9e4; vertical-align: -2px;
+    -webkit-mask: var(--star) 0 0 / 16px 15px repeat-x; mask: var(--star) 0 0 / 16px 15px repeat-x;
+  }
+  .stars.gold { background: var(--yellow); }
+  tr.first .stars { background: var(--on-yellow); }
+
+  .link {
+    border: 0; padding: 0; background: none; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+    text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
+  }
+  .link:hover { text-decoration-color: var(--yellow); }
+
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+  .plays li { padding: 10px 16px; background: var(--shade); border-bottom: 1px solid var(--line); }
+  .plays .part { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; }
+  .plays .what { font-size: 18px; line-height: 1.3; }
+  .plays .what .link { font-weight: 800; }
+  .plays .what .artist { font-size: 15px; margin-left: 8px; }
+  .plays .score { min-width: 4.6em; font-size: 20px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .plays .who { flex: 1; color: var(--soft); font-size: 15px; }
+  .plays .who b { font-weight: 800; color: var(--text); }
+  .plays .who * + * { margin-left: 10px; }
+  .plays time { color: var(--muted); }
+  .plays .how { font-size: 15px; color: var(--soft); text-align: right; white-space: nowrap; }
+  .plays .how .stars { margin-left: 8px; }
+
+  /* the blue framed panel, with its corner scrolls */
+  .panel {
+    --curl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%237db4ee' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M1 25V8c0-9 13-8 11 1-1 5-7 4-6 0M25 1H8C-1 1 0 14 9 12c5-1 4-7 0-6M12 12l5 5'/%3E%3C/svg%3E");
+    position: relative; padding: 22px 22px 20px; background: rgb(4 8 22 / .84);
+    border: 1px solid var(--frame); outline: 1px solid rgb(90 150 220 / .35); outline-offset: -5px;
+  }
+  .panel::before, .panel::after {
+    content: ""; position: absolute; top: -3px; left: -3px; right: -3px; height: 26px; pointer-events: none;
+    background: var(--curl) 0 0 / 26px no-repeat;
+  }
+  .panel::before { -webkit-mask: none; }
+  .panel::after { transform: scaleX(-1); }
+  .panel > .foot { position: absolute; bottom: -3px; left: -3px; right: -3px; height: 26px; transform: scaleY(-1); pointer-events: none; }
+  .foot::before, .foot::after { content: ""; position: absolute; inset: 0; background: var(--curl) 0 0 / 26px no-repeat; }
+  .foot::after { transform: scaleX(-1); }
+  .panel h2 { font-size: 20px; font-weight: 800; text-transform: uppercase; }
+  .panel h2::after { content: ""; display: block; height: 5px; margin: 8px 0 6px; background: linear-gradient(90deg, transparent 10%, #8d898c 45%, #a5a0a2); }
+  .panel * + h2 { margin-top: 26px; }
+  .songs li { padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.3; }
+  .songs .none { padding: 8px 0; }
+  .songs .link { font-weight: 800; }
+  .songs .artist { display: block; font-size: 14px; }
+  .songs .count { font-size: 14px; color: var(--soft); }
+  .stats div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .stats dd { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  .battle + .battle { margin-top: 28px; }
+  .battle ol { background: var(--shade); }
+  .battle ol li { padding: 9px 16px; border-bottom: 1px solid var(--line); line-height: 1.3; }
+  .battle ol .artist { display: block; font-size: 14px; }
+
+  /* the help bar along the bottom */
+  footer { margin-top: 44px; background: linear-gradient(90deg, #3a383b, #8d898c 60%, #a5a0a2) 0 0 / 100% 5px no-repeat, rgb(2 4 18 / .85); padding: 21px 0 28px; }
+  .help { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 32px; }
+  .help a { color: var(--text); font-weight: 800; text-transform: uppercase; text-decoration: none; }
+  .help a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .help a::before { content: ""; display: inline-block; width: 18px; height: 8px; margin-right: 9px; border-radius: 2px; vertical-align: 2px; background: #3fbf3f; }
+  .updated { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .legal { margin-top: 14px; font-size: 14px; color: var(--muted); max-width: 90ch; }
+
+  @media (max-width: 900px) {
+    .board, .columns { grid-template-columns: minmax(0, 1fr); }
+    .board { gap: 20px; }
+    .picker ul { max-height: 232px; }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding-inline: 16px; }
+    .status { gap: 4px 20px; }
+    .scores tr { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; align-items: baseline; border-bottom: 1px solid var(--line); padding: 8px 14px; background: var(--shade); }
+    .scores tr.first { border-bottom-color: transparent; }
+    .scores td, .scores td:last-child { padding: 0; background: none; border: 0; width: auto; }
+    .scores .name { grid-area: 1 / 2; }
+    .scores .score { grid-area: 1 / 3; }
+    .scores .diff { grid-area: 2 / 2; }
+    .scores .how { grid-area: 2 / 3; }
+    .scores .rank { grid-area: 1 / 1; width: auto; }
+    .status { font-size: 15px; }
+    .plays .what .artist { display: block; margin-left: 0; }
+    .plays .who { flex-basis: 100%; }
+    .plays .how { flex: 1; text-align: left; }
+  }
 </style>
 </head>
 <body>
-<div class="frets" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-<main>
-  <header class="top">
-    <p class="eyebrow">rockband.idiosynchronic.com</p>
-    <h1>band3 servers</h1>
-    <p class="lede">The online servers for band3, the PC recompilation of Rock Band 3: GoCentral for
-      leaderboards, battles and setlists, and Rooms for joining friends by a room code.</p>
-    <p class="updated" id="updated" aria-live="polite">Checking…</p>
-  </header>
-
-  <section aria-labelledby="h-status">
-    <h2 id="h-status">Server status</h2>
-    <dl class="card status">
+<header>
+  <div class="wrap"><h1>band3 servers</h1></div>
+  <div class="strip">
+    <dl class="wrap status" aria-label="Server status">
       <div><dt>GoCentral</dt><dd><span class="state" id="gc-state">Checking</span></dd></div>
       <div><dt>Rooms</dt><dd><span class="state" id="rooms-state">Checking</span></dd></div>
-      <div><dt>Players online</dt><dd class="num" id="rooms-players">–</dd></div>
-      <div><dt>Open rooms</dt><dd class="num" id="rooms-open">–</dd></div>
+      <div><dt>Players online</dt><dd id="rooms-players">–</dd></div>
+      <div><dt>Open rooms</dt><dd id="rooms-open">–</dd></div>
     </dl>
+  </div>
+  <div class="wrap">
+    <p class="lede">The online servers for band3, the PC recompilation of Rock Band 3: GoCentral for
+      leaderboards, battles and setlists, and Rooms for joining friends by a room code.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-label="Battles" id="battles-section" hidden>
+    <div id="battles"></div>
   </section>
 
-  <section aria-labelledby="h-stats">
-    <h2 id="h-stats">Stats</h2>
-    <div class="stats">
-      <div class="card stat"><p class="num" data-stat="scores">–</p><p class="label">Scores</p></div>
-      <div class="card stat"><p class="num" data-stat="machines">–</p><p class="label">Machines</p></div>
-      <div class="card stat"><p class="num" data-stat="setlists">–</p><p class="label">Setlists</p></div>
-      <div class="card stat"><p class="num" data-stat="characters">–</p><p class="label">Characters</p></div>
-      <div class="card stat"><p class="num" data-stat="bands">–</p><p class="label">Bands</p></div>
-      <div class="card stat"><p class="num" data-stat="active_gatherings">–</p><p class="label">Active gatherings <span class="note">in the last 5 minutes</span></p></div>
+  <section aria-labelledby="h-board" id="leaderboards">
+    <div class="board">
+      <div class="picker">
+        <h2 class="band" id="h-board">Leaderboards</h2>
+        <label class="visually-hidden" for="find">Find a song or artist</label>
+        <input id="find" type="search" placeholder="Find a song or artist" autocomplete="off">
+        <ul id="song-list"><li class="none">Checking…</li></ul>
+      </div>
+      <div id="song-board" aria-live="polite"></div>
     </div>
   </section>
 
-  <section aria-labelledby="h-songs">
-    <h2 id="h-songs">Most popular songs</h2>
-    <div class="card">
-      <ol class="songs" id="songs"><li class="empty">Checking…</li></ol>
+  <div class="columns">
+    <section aria-labelledby="h-latest">
+      <h2 class="band" id="h-latest">Latest scores</h2>
+      <ol class="plays" id="latest"><li class="none">Checking…</li></ol>
+    </section>
+
+    <div class="panel">
+      <h2 id="h-songs">Most popular</h2>
+      <ol class="songs" id="songs" aria-labelledby="h-songs"><li class="none">Checking…</li></ol>
+      <h2 id="h-stats">On the server</h2>
+      <dl class="stats">
+        <div><dt>Scores</dt><dd data-stat="scores">–</dd></div>
+        <div><dt>Machines</dt><dd data-stat="machines">–</dd></div>
+        <div><dt>Setlists</dt><dd data-stat="setlists">–</dd></div>
+        <div><dt>Characters</dt><dd data-stat="characters">–</dd></div>
+        <div><dt>Bands</dt><dd data-stat="bands">–</dd></div>
+        <div><dt>Active gatherings, last 5 minutes</dt><dd data-stat="active_gatherings">–</dd></div>
+      </dl>
+      <span class="foot" aria-hidden="true"></span>
     </div>
-  </section>
+  </div>
 </main>
 
 <footer>
-  <div class="rule"></div>
-  <p><a href="https://github.com/idio-sync/band3_recomp">band3 on GitHub</a></p>
-  <p>This site is not affiliated with Harmonix Music Systems or any of their publishers, and is also not affiliated with MiloHax, GOCentral, or the RBEnhanced projects.</p>
+  <div class="wrap">
+    <div class="help">
+      <a href="https://github.com/idio-sync/band3_recomp">band3 on GitHub</a>
+      <p class="updated" id="updated" aria-live="off">Checking…</p>
+    </div>
+    <p class="legal">This site is not affiliated with Harmonix Music Systems or any of their publishers, and is also not affiliated with MiloHax, GOCentral, or the RBEnhanced projects.</p>
+  </div>
 </footer>
 
 <script>
@@ -205,23 +322,41 @@
     el.textContent = online ? "Online" : "Offline";
   }
 
+  function make(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function nameOf(id) {
+    return (songs && songs[String(id)]) || reported[String(id)] || { name: "Song #" + id, artist: "" };
+  }
+
+  // a song's title, which opens its leaderboard, and its artist
+  function songLine(id, titleClass) {
+    var line = make("div", "what");
+    var button = make("button", "link " + (titleClass || ""), nameOf(id).name);
+    button.type = "button";
+    button.addEventListener("click", function () { openSong(id, true); });
+    line.appendChild(button);
+    if (nameOf(id).artist) line.appendChild(make("span", "artist", nameOf(id).artist));
+    return line;
+  }
+
+  // whether a part of the page already shows this: drawing it again would only
+  // lose the reader's scrolling and keyboard focus
+  var drawn = {};
+  function isDrawn(what, value) {
+    var now = JSON.stringify(value);
+    if (drawn[what] === now) return true;
+    drawn[what] = now;
+    return false;
+  }
+
   function songItem(id, scores) {
     var li = document.createElement("li");
-    var known = (songs && songs[String(id)]) || reported[String(id)];
-    var line = document.createElement("div");
-    var title = document.createElement("span");
-    title.className = "title";
-    if (known) {
-      title.textContent = known.name;
-      var artist = document.createElement("span");
-      artist.className = "artist";
-      artist.textContent = " — " + known.artist;
-      line.appendChild(title);
-      line.appendChild(artist);
-    } else {
-      title.textContent = "Song #" + id;
-      line.appendChild(title);
-    }
+    var line = songLine(id, "title");
     var n = document.createElement("div");
     n.className = "count";
     n.textContent = typeof scores === "number" ? count(scores) + (scores === 1 ? " score" : " scores") : "";
@@ -232,6 +367,8 @@
 
   function showSongs(stats) {
     var list = $("songs");
+    var top = (stats && stats.most_popular_song_ids) || [];
+    if (isDrawn("songs", [!!stats, top, stats && stats.most_popular_song_score_counts, top.map(nameOf)])) return;
     list.textContent = "";
     if (!stats) {
       list.appendChild(emptyItem("Unavailable while GoCentral is offline."));
@@ -250,7 +387,7 @@
 
   function emptyItem(text) {
     var li = document.createElement("li");
-    li.className = "empty";
+    li.className = "none";
     li.textContent = text;
     return li;
   }
@@ -273,49 +410,354 @@
   function tick() {
     if (!updatedAt) return;
     var s = Math.max(0, Math.round((Date.now() - updatedAt) / 1000));
-    var ago = s < 60 ? s + "s ago" : Math.floor(s / 60) + "m " + (s % 60) + "s ago";
-    $("updated").textContent = "Updated " + ago + " · refreshes every 30 s";
-  }
-
-  // the names band3-rooms has for those of ids songs.json doesn't name; asked
-  // again each time for ones it hadn't, as players may have sent them since
-  function lookUp(stats) {
-    var ids = stats && Array.isArray(stats.most_popular_song_ids) ? stats.most_popular_song_ids : [];
-    var missing = ids.filter(function (id) {
-      return /^[0-9]+$/.test(String(id)) && !(songs && songs[String(id)]) && !reported[String(id)];
+    var since = s < 60 ? s + "s ago" : Math.floor(s / 60) + "m " + (s % 60) + "s ago";
+    document.querySelectorAll("time").forEach(function (el) {
+      var now = el.words();
+      if (el.textContent !== now) el.textContent = now;
     });
-    if (!missing.length) return Promise.resolve();
-    return getJSON("/api/songs?ids=" + missing.join(","))
-      .then(function (got) {
-        Object.keys(got).forEach(function (id) {
-          var n = got[id];
-          if (n && typeof n.name === "string" && typeof n.artist === "string") reported[id] = n;
-        });
-      })
-      .catch(function () {});
+    $("updated").textContent = "Updated " + since + ", refreshes every 30 s";
   }
 
+  // the names band3-rooms has for those of ids songs.json doesn't name, 100 a
+  // call at most; asked again each time for ones it hadn't, as players may have
+  // sent them since
+  function lookUp(ids) {
+    var missing = ids.filter(function (id, i) {
+      return /^[0-9]+$/.test(String(id)) && ids.indexOf(id) === i && !(songs && songs[String(id)]) && !reported[String(id)];
+    });
+    var calls = [];
+    for (var i = 0; i < missing.length; i += 100) {
+      calls.push(getJSON("/api/songs?ids=" + missing.slice(i, i + 100).join(","))
+        .then(function (got) {
+          Object.keys(got).forEach(function (id) {
+            var n = got[id];
+            if (n && typeof n.name === "string" && typeof n.artist === "string") reported[id] = n;
+          });
+        })
+        .catch(function () {}));
+    }
+    return Promise.all(calls);
+  }
+
+  // GoCentral's role IDs, in the order the tabs show them
+  var PARTS = [[10, "Band"], [2, "Guitar"], [1, "Bass"], [0, "Drums"], [3, "Vocals"], [4, "Harmony"], [5, "Keys"],
+    [7, "Pro Guitar"], [8, "Pro Bass"], [6, "Pro Drums"], [9, "Pro Keys"]];
+  var DIFFS = { 1: "Easy", 2: "Medium", 3: "Hard", 4: "Expert" };
+
+  function partName(role) {
+    for (var i = 0; i < PARTS.length; i++) if (PARTS[i][0] === role) return PARTS[i][1];
+    return "Part " + role;
+  }
+
+  // GoCentral puts the console after a name; band3 logs in as an Xbox 360, so
+  // here that tag would only mislead
+  function player(name) {
+    return String(name || "Unnamed Player").replace(/ \[(360|PS3|Wii|RPCS3)\]$/, "");
+  }
+
+  function starsOf(n) {
+    var gold = n === 6;
+    var el = make("span", "stars" + (gold ? " gold" : ""));
+    el.style.setProperty("--n", Math.max(0, Math.min(5, n | 0)));
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", gold ? "5 gold stars" : (n | 0) + (n === 1 ? " star" : " stars"));
+    return el;
+  }
+
+  function ago(unix) {
+    var s = Math.max(0, Date.now() / 1000 - unix);
+    if (s < 90) return "just now";
+    if (s < 5400) return Math.round(s / 60) + " min ago";
+    if (s < 36 * 3600) return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " days ago";
+  }
+
+  // a time in words, kept up to date by tick
+  function timeEl(unix, words) {
+    var el = make("time", "", words(unix));
+    el.words = function () { return words(unix); };
+    var d = new Date(unix * 1000);
+    el.dateTime = d.toISOString();
+    el.title = d.toLocaleString();
+    return el;
+  }
+
+  function showLatest(plays) {
+    var list = $("latest");
+    if (isDrawn("latest", [plays, (plays || []).map(function (p) { return nameOf(p.song_id); })])) return;
+    list.textContent = "";
+    if (!plays || !plays.length) {
+      list.appendChild(make("li", "none", plays ? "No scores yet" : "Unavailable right now."));
+      return;
+    }
+    plays.forEach(function (p) {
+      var li = make("li");
+      li.appendChild(songLine(p.song_id));
+      // the band's score only says more when it's the only one
+      var own = p.parts.filter(function (x) { return x.role !== 10; });
+      (own.length ? own : p.parts).forEach(function (x, i) {
+        var part = make("div", "part");
+        var who = make("div", "who");
+        if (!i) who.appendChild(make("b", "", player(p.name)));
+        who.appendChild(make("span", "", partName(x.role) + (DIFFS[x.diff] ? ", " + DIFFS[x.diff] : "")));
+        if (!i) who.appendChild(timeEl(p.time, ago));
+        part.appendChild(who);
+        var how = make("div", "how", x.pct + "%");
+        how.appendChild(starsOf(x.stars));
+        part.appendChild(how);
+        part.appendChild(make("div", "score", count(x.score)));
+        li.appendChild(part);
+      });
+      list.appendChild(li);
+    });
+  }
+
+  var boardSongs = null;  // the IDs GoCentral has scores for
+  var openId = null;      // the song on show
+  var openRole = null;    // the part picked, kept from song to song
+  var loading = 0;
+
+  function showPicker() {
+    var list = $("song-list");
+    if (isDrawn("picker", [boardSongs, (boardSongs || []).map(nameOf), $("find").value, openId])) return;
+    var top = list.scrollTop;
+    list.textContent = "";
+    if (!boardSongs || !boardSongs.length) {
+      list.appendChild(make("li", "none", boardSongs ? "No scores yet" : "Unavailable while GoCentral is offline."));
+      return;
+    }
+    var want = $("find").value.trim().toLowerCase();
+    var found = boardSongs.filter(function (id) {
+      var n = nameOf(id);
+      return !want || (n.name + " " + n.artist).toLowerCase().indexOf(want) >= 0;
+    }).sort(function (a, b) { return nameOf(a).name.localeCompare(nameOf(b).name); });
+    found.slice(0, 200).forEach(function (id) {
+      var li = make("li");
+      var button = make("button", "", nameOf(id).name);
+      button.type = "button";
+      if (id === openId) button.setAttribute("aria-current", "true");
+      if (nameOf(id).artist) button.appendChild(make("span", "artist", nameOf(id).artist));
+      button.addEventListener("click", function () { openSong(id); });
+      li.appendChild(button);
+      list.appendChild(li);
+    });
+    list.scrollTop = top;
+    if (!found.length) list.appendChild(make("li", "none", "No song here matches."));
+    if (found.length > 200) list.appendChild(make("li", "none", count(found.length - 200) + " more: type to narrow the list."));
+  }
+
+  // rows of a leaderboard; detail: with the difficulty, percentage and stars
+  // (a Battle's have none). The roles are for phones, where CSS lays the cells
+  // out as a grid and browsers would forget it's a table.
+  function table(rows, detail) {
+    var t = make("table", "scores");
+    t.setAttribute("role", "table");
+    var titles = detail ? ["Rank", "Name", "Difficulty", "Notes hit", "Score"] : ["Rank", "Name", "Score"];
+    var head = t.createTHead();
+    head.className = "visually-hidden";
+    var top = head.insertRow();
+    top.setAttribute("role", "row");
+    titles.forEach(function (text) {
+      var th = make("th", "", text);
+      th.scope = "col";
+      th.setAttribute("role", "columnheader");
+      top.appendChild(th);
+    });
+    var body = t.createTBody();
+    rows.forEach(function (x) {
+      var tr = body.insertRow();
+      tr.setAttribute("role", "row");
+      if (x.rank === 1) tr.className = "first";
+      var cells = [make("td", "rank", x.rank), make("td", "name", player(x.name))];
+      if (detail) {
+        cells.push(make("td", "diff", DIFFS[x.diff_id] || ""));
+        var how = make("td", "how", x.notes_pct + "% ");
+        how.appendChild(starsOf(x.stars));
+        cells.push(how);
+      }
+      cells.push(make("td", "score", count(x.score)));
+      cells.forEach(function (td) {
+        td.setAttribute("role", "cell");
+        tr.appendChild(td);
+      });
+    });
+    return t;
+  }
+
+  function showBoard(id, boards) {
+    var box = $("song-board");
+    box.textContent = "";
+    box.appendChild(make("h3", "song-head", nameOf(id).name));
+    box.appendChild(make("p", "song-by", nameOf(id).artist));
+    var have = PARTS.filter(function (p) { return boards[p[0]] && boards[p[0]].length; });
+    if (!have.length) {
+      box.appendChild(make("p", "none", "No scores for this song yet."));
+      return;
+    }
+    var role = have.some(function (p) { return p[0] === openRole; }) ? openRole : have[0][0];
+    var tabs = make("div", "part-tabs");
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", "Part");
+    have.forEach(function (p) {
+      var button = make("button", "", p[1]);
+      button.type = "button";
+      button.setAttribute("aria-pressed", p[0] === role ? "true" : "false");
+      button.addEventListener("click", function () {
+        openRole = p[0];
+        showBoard(id, boards);
+        $("song-board").querySelector('[aria-pressed="true"]').focus();
+      });
+      tabs.appendChild(button);
+    });
+    box.appendChild(tabs);
+    box.appendChild(table(boards[role], true));
+  }
+
+  // shows a song's leaderboard; go: also scroll to it (from a link elsewhere on the page)
+  function openSong(id, go) {
+    var same = id === openId;
+    openId = id;
+    showPicker();
+    // bring it into view in the list, without moving the page
+    var row = $("song-list").querySelector("[aria-current]");
+    if (row) {
+      var list = $("song-list"), at = row.parentNode.offsetTop;
+      if (at < list.scrollTop || at + row.offsetHeight > list.scrollTop + list.clientHeight)
+        list.scrollTop = at - (list.clientHeight - row.offsetHeight) / 2;
+    }
+    var box = $("song-board");
+    if (!same) {
+      box.textContent = "";
+      box.appendChild(make("h3", "song-head", nameOf(id).name));
+      box.appendChild(make("p", "song-by", nameOf(id).artist));
+      box.appendChild(make("p", "none", "Checking…"));
+      history.replaceState(null, "", "#song-" + id);
+    }
+    if (go) $("leaderboards").scrollIntoView({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    });
+    var mine = ++loading;
+    var boards = {};
+    return Promise.all(PARTS.map(function (p) {
+      return getJSON("/api/leaderboard/" + id + "/" + p[0]).then(function (got) {
+        boards[p[0]] = Array.isArray(got.leaderboard) ? got.leaderboard : [];
+      });
+    })).then(function () {
+      if (mine === loading) showBoard(id, boards);
+    }, function () {
+      if (mine !== loading) return;
+      if (same) return;  // keep the scores already on show
+      box.lastChild.textContent = "The scores didn't load. Pick the song again to retry.";
+      openId = null;
+    });
+  }
+
+  function ended(unix) { return "Ended " + ago(unix); }
+
+  function until(unix) {
+    var s = unix - Date.now() / 1000;
+    if (s < 5400) return Math.max(1, Math.round(s / 60)) + " min left";
+    if (s < 36 * 3600) return Math.round(s / 3600) + " h left";
+    return Math.round(s / 86400) + " days left";
+  }
+
+  // the server's Battles still going, or if none is, the one that ended last
+  function pickBattles(all) {
+    var now = Date.now() / 1000;
+    var on = all.filter(function (b) { return b.expires_at > now; })
+      .sort(function (a, b) { return a.expires_at - b.expires_at; });
+    return on.length ? on : all.slice().sort(function (a, b) { return b.expires_at - a.expires_at; }).slice(0, 1);
+  }
+
+  function showBattles(battles) {
+    $("battles-section").hidden = !battles.length;
+    if (isDrawn("battles", battles.map(function (b) {
+      return [b, b.expires_at > Date.now() / 1000, (b.song_ids || []).map(nameOf)];
+    }))) return;
+    var box = $("battles");
+    box.textContent = "";
+    battles.forEach(function (b) {
+      var card = make("div", "board battle");
+      var left = make("div"), right = make("div");
+      left.appendChild(make("h2", "band", "Battle"));
+      right.appendChild(make("h3", "song-head", b.title));
+      var open = b.expires_at > Date.now() / 1000;
+      var by = make("p", "song-by");
+      by.appendChild(make("span", "", b.description || "Battle"));
+      by.appendChild(timeEl(b.expires_at, open ? until : ended));
+      right.appendChild(by);
+      var set = make("ol");
+      (b.song_ids || []).forEach(function (id) {
+        var li = make("li");
+        li.appendChild(songLine(id));
+        set.appendChild(li);
+      });
+      left.appendChild(set);
+      right.appendChild(b.board === null ? make("p", "none", "The standings didn't load.")
+        : b.board.length ? table(b.board, false) : make("p", "none", open ? "No scores yet. Be the first!" : "Nobody played this one."));
+      card.appendChild(left);
+      card.appendChild(right);
+      box.appendChild(card);
+    });
+  }
+
+  function getBattles() {
+    return getJSON("/api/battles").then(function (got) {
+      return Promise.all(pickBattles(Array.isArray(got.battles) ? got.battles : []).map(function (b) {
+        return getJSON("/api/battle/" + b.battle_id).then(function (x) {
+          b.board = Array.isArray(x.leaderboard) ? x.leaderboard : [];
+          return b;
+        }, function () { b.board = null; return b; });
+      }));
+    });
+  }
+
+  var lastRecent = "";  // to see that a new score came in
   var polling = false;
   function poll() {
     if (polling) return;
     polling = true;
     // the names are only needed once; a failed load is tried again next time
     var names = songs ? Promise.resolve(songs) : getJSON("songs.json").catch(function () { return null; });
+    function orNull(p) { return p.catch(function () { return null; }); }
     Promise.all([
-      getJSON("/api/stats").catch(function () { return null; }),
-      getJSON("/api/rooms").catch(function () { return null; }),
-      names
+      orNull(getJSON("/api/stats")),
+      orNull(getJSON("/api/rooms")),
+      names,
+      orNull(getJSON("/api/recent")),
+      orNull(getJSON("/api/song_list")),
+      orNull(getBattles())
     ]).then(function (got) {
       songs = got[2];
-      return lookUp(got[0]).then(function () { return got; });
-    }).then(function (got) {
-      showGoCentral(got[0]);
-      showRooms(got[1]);
-      updatedAt = Date.now();
-      tick();
+      var stats = got[0], plays = got[3] && Array.isArray(got[3].plays) ? got[3].plays : null;
+      // a Battle's scores have no song: the list can have a 0 for them
+      if (got[4]) boardSongs = (got[4].songs || []).filter(function (id) { return id > 0; });
+      else if (!stats) boardSongs = null;
+      var ids = (stats && Array.isArray(stats.most_popular_song_ids) ? stats.most_popular_song_ids : [])
+        .concat((plays || []).map(function (p) { return p.song_id; }), boardSongs || []);
+      (got[5] || []).forEach(function (b) { ids = ids.concat(b.song_ids || []); });
+      return lookUp(ids).then(function () {
+        showGoCentral(stats);
+        showRooms(got[1]);
+        showLatest(plays);
+        if (got[5]) showBattles(got[5]);
+        showPicker();
+        var changed = plays && JSON.stringify(plays) !== lastRecent;
+        if (plays) lastRecent = JSON.stringify(plays);
+        if (openId === null && boardSongs && boardSongs.length) {
+          var asked = /^#song-([0-9]+)$/.exec(location.hash);
+          if (asked) openSong(Number(asked[1]), true);
+          else if (loading === 0) openSong(plays && plays.length ? plays[0].song_id : boardSongs[0]);
+        } else if (openId !== null && changed) {
+          openSong(openId);
+        }
+        updatedAt = Date.now();
+        tick();
+      });
     }).finally(function () { polling = false; });
   }
 
+  $("find").addEventListener("input", showPicker);
   poll();
   setInterval(poll, REFRESH_MS);
   setInterval(tick, 1000);

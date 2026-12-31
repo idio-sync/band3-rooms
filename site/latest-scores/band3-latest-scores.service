@@ -1,0 +1,24 @@
+[Unit]
+Description=List GoCentral's latest scores for the status page
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/band3-latest-scores/latest_scores.py
+# the owner of /opt/gocentral/.env, which has the database's address
+User=gocentral
+StateDirectory=band3-latest-scores
+Nice=10
+TimeoutStartSec=90
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+MemoryMax=192M
