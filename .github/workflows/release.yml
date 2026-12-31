@@ -33,8 +33,12 @@ jobs:
             CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
               -ldflags "-s -w -X main.version=${VERSION}" \
               -o dist/band3-reports-linux-$arch ./cmd/band3-reports
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o dist/band3-party-linux-$arch ./cmd/band3-party
           done
-          cp contrib/band3-rooms.service contrib/band3-reports.service contrib/band3-reports.env dist/
+          cp contrib/band3-rooms.service contrib/band3-reports.service contrib/band3-reports.env \
+            contrib/band3-party.service contrib/band3-party.env dist/
           cp .env.example dist/band3-rooms.env
           cd dist && sha256sum * > SHA256SUMS
 

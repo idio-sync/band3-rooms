@@ -265,6 +265,37 @@ go run ./cmd/band3-reports -github-api http://127.0.0.1:19535 -repo someone/repo
 
 Then start band3 with `--report_url=http://127.0.0.1:19534/reports`.
 
+## Party page
+
+`band3-party` is a third program here, also for whoever runs band3's own server. It puts the
+guests' page of band3's [party queue](https://github.com/idio-sync/slopband3/blob/main/docs/integrations.md#party-queue)
+at `/p/<code>`, so phones can use it without being on the host's Wi-Fi. The page needs a proxy
+with HTTPS in front ([site/Caddyfile](site/Caddyfile)).
+
+- band3 connects out to it and sends what the page shows when that changes. Phones wait for
+  changes, and what they ask for goes to band3, which decides. band3-party knows none of the
+  queue's rules, and turns away anything only a host may do.
+- A party has a random 8-letter code, which is all a guest needs, and a secret only band3 has.
+  After 20 wrong codes in 10 minutes, an address waits.
+- Names, the queue and the song list are held in memory only. They're gone when the host turns the page off, 15
+  minutes after band3 was last heard from, or when the service stops; band3 then sends them again. The log says that
+  parties begin and end, never their codes, names or addresses.
+- With `PARTY_KEYS`, only a band3 with one of the keys (`party_online_token`) can open a party. `open`
+  lets anyone.
+- The month's traffic is counted in a small file. Over `PARTY_MONTH_MB` no new party opens, and those
+  that are on go on. It counts what it sends before the proxy adds headers and encryption.
+
+To set it up, put the `band3-party` binary, `contrib/band3-party.service` and
+`contrib/band3-party.env` where the service file says, with a key in the env file, then
+`systemctl enable --now band3-party`. `curl 127.0.0.1:19536/stats`, on the server, says how many
+parties and phones there are, and what was sent this month.
+
+To try it, `go run ./cmd/band3-party -keys test`, and start band3 with
+`--party_online=true --party_online_server=http://127.0.0.1:19536/p --party_online_token=test`.
+
+The page is band3's own, copied from its repository by `python scripts/copy-party-page.py ../band3_recomp`.
+Run that again when `web/party.html`, `party.js` or `party.css` there has changed.
+
 ## Settings
 
 Each setting is a flag and an environment variable; the flag wins. Times take Go durations

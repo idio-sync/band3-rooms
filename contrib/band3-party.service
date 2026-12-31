@@ -1,0 +1,43 @@
+# band3-party as a systemd service, beside band3-rooms.
+# Install: the binary at /usr/local/bin/band3-party, its settings in
+# /etc/band3-party.env (contrib/band3-party.env, owned by root, mode 600), this
+# file in /etc/systemd/system/, then: systemctl enable --now band3-party
+# Logs: journalctl -u band3-party
+
+[Unit]
+Description=band3-party, a band3 party's guest page for phones anywhere
+Documentation=https://github.com/idio-sync/band3-rooms
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/band3-party.env
+# the month's traffic, all it keeps on disk
+Environment=PARTY_TRAFFIC_FILE=/var/lib/band3-party/traffic.json
+Environment=GOMEMLIMIT=100MiB
+ExecStart=/usr/local/bin/band3-party
+Restart=always
+RestartSec=5
+
+# It writes nowhere but its own folder, and shares nothing with band3-rooms
+DynamicUser=yes
+StateDirectory=band3-party
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

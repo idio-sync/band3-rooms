@@ -2,8 +2,8 @@
 
 One static page that shows whether band3's two servers on the VM are up, GoCentral's
 numbers and most popular songs, the latest scores, each song's leaderboards and the server's
-Battles. Caddy serves it and passes a few read-only JSON calls, and band3's bug reports,
-through to the servers on the same machine:
+Battles. Caddy serves it and passes a few read-only JSON calls, band3's bug reports
+and party pages through to the servers on the same machine:
 
 | Path | Goes to | |
 |---|---|---|
@@ -16,6 +16,7 @@ through to the servers on the same machine:
 | `/api/rooms` | band3-rooms' `GET /stats` on `127.0.0.1:19533` (`ROOMS_STATS`) | players online, open rooms (the page doesn't show the version) |
 | `/api/songs?ids=` | band3-rooms' `GET /songs` on the same address (`ROOMS_SONG_NAMES`) | names band3 players sent for song IDs (band3-rooms' README, Song names) |
 | `POST /api/reports` | band3-reports' `POST /reports` on `127.0.0.1:19534` (`REPORTS_LISTEN`) | bug reports from band3, at most 2 MB (band3-rooms' README, Bug reports); its `/stats` isn't reachable |
+| `/p/*` | band3-party on `127.0.0.1:19536` (`PARTY_LISTEN`) | a band3 party's guest page and what it asks for (band3-rooms' README, Party page); its `/stats` isn't reachable |
 
 Nothing else of GoCentral's REST API (which has admin endpoints) is reachable: any other
 `/api/` path is a 404, anything else but GET under `/api/` is a 405, and the upstreams only ever
@@ -48,6 +49,7 @@ $env:SITE_ADDRESS = "http://127.0.0.1:18080"
 $env:SITE_ROOT = "$PWD\site"
 $env:GOCENTRAL_UPSTREAM = "127.0.0.1:18088"   # GoCentral's REST port, or a mock
 $env:ROOMS_UPSTREAM = "127.0.0.1:18089"
+$env:PARTY_UPSTREAM = "127.0.0.1:19536"       # band3-party, for party pages
 $env:SCORES_ROOT = "path\to\a\folder"          # with a recent.json, for the latest scores
 $env:CADDY_ADMIN = "localhost:18019"
 caddy run --config site\Caddyfile --adapter caddyfile

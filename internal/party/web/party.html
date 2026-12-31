@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050a2c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 7C8 1 24 1 29 7c2 8-7 23-13 23S1 15 3 7z' fill='%23e6dc1f'/%3E%3Cpath d='M9 10h14M9 15h14M12 20h8' stroke='%2317170a' stroke-width='2.5'/%3E%3C/svg%3E">
+<title>Rock Band song queue</title>
+<link rel="stylesheet" href="/party/style.css">
+</head>
+<body>
+<header id="top" hidden>
+  <div class="bar">
+    <h1>Song queue</h1>
+    <button id="name" class="plain end" type="button"></button>
+  </div>
+  <div class="nav">
+    <div class="bar tabs">
+      <button type="button" data-tab="queue" aria-pressed="true">Queue</button>
+      <button type="button" data-tab="songs" aria-pressed="false">Pick a song</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div id="offline" class="note bad" role="status" hidden></div>
+  <form id="which" class="panel" hidden>
+    <h1 id="which-title">Party code</h1>
+    <p id="which-text" class="muted">It's on the TV, under the QR code.</p>
+    <div class="row">
+      <input id="which-code" class="grow" type="text" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Party code" required>
+      <button>Go</button>
+    </div>
+  </form>
+  <form id="join" class="panel" hidden>
+    <h1>What's your name?</h1>
+    <p class="muted">Pick songs and sign up to play. Your name shows in the queue.</p>
+    <div class="row">
+      <input id="join-name" class="grow" type="text" maxlength="40" autocomplete="given-name" aria-label="Your name" required>
+      <button>Join</button>
+    </div>
+  </form>
+  <div id="party" hidden>
+    <div id="notes"></div>
+    <section id="tab-queue">
+      <div id="mine"></div>
+      <div id="alerts"></div>
+      <div id="now"></div>
+      <h2 id="queue-title">Up next</h2>
+      <ul id="queue"></ul>
+      <div id="empty" class="empty" hidden>
+        <p>No songs in the queue yet.</p>
+        <button id="first" type="button">Pick a song</button>
+      </div>
+      <div id="played"></div>
+    </section>
+    <section id="tab-songs" hidden></section>
+  </div>
+  <p id="privacy" class="muted" hidden>Your name and picks pass through band3's server and are deleted when the party ends.</p>
+</main>
+<script src="/party/shared.js"></script>
+<script>
+"use strict";
+const search = songSearch($("tab-songs"), songSheet);
+
+function show(tab) {
+  for (const b of document.querySelectorAll("[data-tab]")) {
+    b.setAttribute("aria-pressed", b.dataset.tab === tab);
+    $("tab-" + b.dataset.tab).hidden = b.dataset.tab !== tab;
+  }
+  scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => show(b.dataset.tab);
+$("first").onclick = () => show("songs");
+
+// ---- who you are
+
+$("join-name").value = kept.get("name");
+$("join").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("join-name").value;
+  const reply = await act("join", {name});
+  if (!reply) return;
+  if (reply.token) kept.set("me", reply.token);
+  kept.set("name", name);
+  ask("state");
+};
+$("name").onclick = () => sheet((d, close) => {
+  d.append(el("h2", "", "Change your name"));
+  const form = el("form", "row"), input = el("input", "grow");
+  input.type = "text";
+  input.maxLength = 40;
+  input.value = state.me.name;
+  input.setAttribute("aria-label", "Your name");
+  form.append(input, el("button", "", "Save"));
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (await act("join", {name: input.value})) {
+      kept.set("name", input.value);
+      close();
+    }
+  };
+  d.append(form);
+});
+
+// on the server, which party
+$("privacy").hidden = !ONLINE;
+$("which").onsubmit = (e) => {
+  e.preventDefault();
+  const typed = $("which-code").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (/^[A-HJ-NP-Z2-9]{8}$/.test(typed)) location.href = "/p/" + typed;
+  else toast("A party code is 8 letters and digits, with no I, O, 0 or 1.");
+};
+onOver = () => {
+  for (const id of ["top", "join", "party", "offline"]) $(id).hidden = true;
+  if (upOpen) upOpen.dialog.close();
+  state = null;
+  if (alerts.on) alerts.stop();
+  $("which").hidden = false;
+  if (!code) return;
+  $("which-title").textContent = "No party here";
+  $("which-text").textContent = "The party is over, or its code has changed. The code for one that's on is on the TV, under the QR code.";
+};
+
+// ---- the queue
+
+// signing up and adding songs: not while the host has yet to let you in
+const canAsk = () => state.rules.open && !state.me.waiting;
+const mineIn = (entry) => entry.slots.filter((s) => s.guest === state.me.id).map((s) => s.part);
+const names = (parts) => parts.map((p) => PART_NAMES[p].toLowerCase()).join(" and ");
+
+// asks what they'll play on the first time, and remembers it for the instrument
+function signUp(entry, part) {
+  if (state.me.difficulty[part]) return act("signup", {entry: entry.id, part});
+  sheet((d, close) => {
+    const go = async (level) => {
+      if (await act("signup", {entry: entry.id, part, difficulty: level ? {[part]: level} : {}})) close();
+    };
+    const actions = el("div", "actions");
+    actions.append(button("Choose in the game", "plain", () => go("")), button("Cancel", "plain", close));
+    d.append(el("h2", "", PART_NAMES[part] + " on " + entry.title),
+             el("h3", "", "What difficulty do you play?"), difficultyPicker("", go),
+             el("p", "muted", "You'll start on this difficulty in the game."), actions);
+  });
+}
+function mySlotSheet(entry, slot) {
+  sheet((d, close) => {
+    const actions = el("div", "actions");
+    actions.append(button("Done", "", close),
+                   button("Give up my spot", "danger", async () => { if (await act("leave", {entry: entry.id, part: slot.part})) close(); }));
+    d.append(el("h2", "", "You're on " + PART_NAMES[slot.part].toLowerCase()), el("p", "muted", entry.title + " · " + entry.artist),
+             el("h3", "", "What difficulty do you play?"),
+             difficultyPicker(slot.difficulty, (level) => act("signup", {entry: entry.id, part: slot.part, difficulty: {[slot.part]: level}})), actions);
+  });
+}
+
+function slotChip(entry, slot) {
+  const me = state.me.id;
+  if (slot.guest === me) return chip(slot.part, "You", "mine", () => mySlotSheet(entry, slot), slot.difficulty);
+  if (!slot.guest) {
+    return canAsk() ? chip(slot.part, "Sign up", "free", () => signUp(entry, slot.part))
+                            : chip(slot.part, "Free");
+  }
+  if (slot.yields && canAsk()) {
+    return chip(slot.part, slot.name, "yields", () => confirmSheet(
+        "Take " + PART_NAMES[slot.part].toLowerCase() + " from " + slot.name + "?",
+        slot.name + " already plays it on an earlier song.", "Take spot",
+        () => signUp(entry, slot.part)), slot.difficulty);
+  }
+  return chip(slot.part, slot.name, "", null, slot.difficulty);
+}
+
+function drawEntry(entry, i, wait) {
+  const li = el("li", "song wrap" + (mineIn(entry).length || entry.by === state.me.id ? " mine" : ""));
+  li.id = "entry-" + entry.id;
+  li.append(art(entry.song), info(entry.title, entry.artist + " · picked by " + (entry.by === state.me.id ? "you" : entry.by_name)),
+            el("div", "end", entry.aside ? "Skipped" : i === 0 && !state.game.in_song ? "Next" : state.host_in ? about(wait) : ""));
+  const chips = el("div", "chips wide");
+  for (const slot of entry.slots) chips.append(slotChip(entry, slot));
+  if (entry.by === state.me.id) {
+    chips.append(button("Remove my song", "chip danger", () => confirmSheet(
+        "Remove " + entry.title + " from the queue?", "Everyone signed up for it will be told.", "Remove",
+        () => act("remove", {entry: entry.id}), true)));
+  }
+  li.append(chips);
+  return li;
+}
+
+let drawn = "";
+function drawQueue() {
+  const now = JSON.stringify([state.queue, state.current, state.history.length, state.game.in_song, state.game.song,
+                              state.me, state.rules, state.host_in, waits().map(about)]);
+  if (now === drawn) return;
+  drawn = now;
+  const wait = waits();
+  $("queue").replaceChildren(...state.queue.map((e, i) => drawEntry(e, i, wait[i])));
+  $("empty").hidden = state.queue.length > 0;
+  $("first").hidden = !canAsk();
+  $("queue-title").hidden = !state.queue.length;
+
+  // your next song
+  const mine = state.queue.findIndex((e) => !e.aside && mineIn(e).length);
+  $("mine").replaceChildren();
+  const playing = state.current && mineIn(state.current);
+  if (mine >= 0 && state.host_in && !(playing && playing.length && state.game.in_song)) {
+    const e = state.queue[mine];
+    const n = el("div", "note" + (mine === 0 ? " loud" : ""));
+    const what = names(mineIn(e)) + " on " + e.title;
+    n.append(el("div", "", mine === 0 ? "You're up next: " + what + (state.game.in_song ? ", in " + about(wait[0]).replace("any moment", "a moment") : "")
+                                      : "You're on " + what + ", in " + about(wait[mine])));
+    $("mine").append(n);
+  }
+
+  const old = $("played");
+  old.replaceChildren();
+  if (state.history.length) {
+    old.append(el("h2", "", "Played"));
+    const ul = el("ul");
+    for (const e of state.history.slice(0, 20)) {
+      const li = el("li", "song");
+      li.append(art(e.song), info(e.title, e.slots.filter((s) => s.guest).map((s) => s.name).join(", ") || e.artist));
+      ul.append(li);
+    }
+    old.append(ul);
+  }
+}
+
+function drawNow() {
+  const g = state.game;
+  if (!g.in_song) return $("now").replaceChildren();
+  const box = el("div", "song");
+  const who = state.current ? state.current.slots.filter((s) => s.guest) : [];
+  box.append(art(g.song), info(g.title, g.artist), el("div", "end", g.paused ? "Paused" : "Playing now"));
+  const wide = el("div", "wide");
+  const bar = el("div", "progress"), done = el("div");
+  done.style.width = g.length_ms > 0 ? Math.min(100, 100 * Math.max(0, g.position_ms) / g.length_ms) + "%" : "0";
+  bar.append(done);
+  if (who.length) {
+    const chips = el("div", "chips");
+    chips.style.marginBottom = "10px";
+    for (const s of who) chips.append(chip(s.part, s.guest === state.me.id ? "You" : s.name, s.guest === state.me.id ? "mine" : "", null, s.difficulty));
+    wide.append(chips);
+  }
+  wide.append(bar);
+  box.append(wide);
+  // the picture stays while it's the same song
+  const old = $("now").querySelector(".art");
+  if (old && old.dataset.song === g.song) box.firstChild.replaceWith(old);
+  else box.firstChild.dataset.song = g.song;
+  $("now").replaceChildren(box);
+}
+
+// ---- alerts: a chime when you're up, and the screen kept on until then
+
+// The screen lock needs https, which a page from the game hasn't got. A phone also
+// keeps its screen on for a playing video with sound, so this is one: 4 seconds of
+// black and silence. (Any longer and Android lists it as something playing.) Made with
+// ffmpeg -f lavfi -i color=black:s=64x64:r=1:d=4 -f lavfi -i anullsrc=r=8000:cl=mono
+//   -t 4 -c:v libx264 -profile:v baseline -pix_fmt yuv420p -c:a aac -b:a 8k
+const SILENT_VIDEO = "data:video/mp4;base64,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";
+const alerts = {
+  on: kept.get("alerts") === "yes",  // wanted; a reload needs a tap before it works again
+  sound: null, video: null, lock: null, asking: false,
+
+  // whether the chime will be heard and the screen stays on
+  awake() { return !!(this.lock && !this.lock.released) || !!(this.video && !this.video.paused); },
+  working() { return this.on && !!this.sound && this.sound.state === "running" && this.awake(); },
+
+  // from a tap: browsers allow no sound without one
+  async start() {
+    if (!this.on || document.hidden) return;
+    if (!this.sound) {
+      this.sound = new (window.AudioContext || window.webkitAudioContext)();
+      this.sound.onstatechange = drawAlerts;
+      // so an iPhone set to silent still chimes, where the browser has it
+      if (navigator.audioSession) navigator.audioSession.type = "playback";
+    }
+    this.sound.resume().catch(() => {});
+    if (this.awake() || this.asking) return drawAlerts();
+    this.asking = true;
+    try {
+      if (navigator.wakeLock) {
+        this.lock = await navigator.wakeLock.request("screen");
+        this.lock.onrelease = drawAlerts;
+      }
+    } catch (e) {}  // such as a phone saving its battery: the video, then
+    try {
+      if (!this.awake()) {
+        if (!this.video) {
+          this.video = el("video");
+          this.video.loop = this.video.playsInline = true;
+          this.video.onpause = drawAlerts;
+          this.video.src = SILENT_VIDEO;
+        }
+        await this.video.play();
+      }
+    } catch (e) {}  // not from a tap: drawAlerts asks for one
+    this.asking = false;
+    if (!this.on) this.stop();
+    drawAlerts();
+  },
+  stop() {
+    if (this.lock) this.lock.release().catch(() => {});
+    this.lock = null;
+    if (this.video) this.video.pause();
+    if (this.sound) this.sound.suspend().catch(() => {});
+    drawAlerts();
+  },
+  set(on) {
+    this.on = on;
+    kept.set("alerts", on ? "yes" : "");
+    return on ? this.start() : this.stop();
+  },
+
+  // three notes going up, twice
+  chime() {
+    if (!this.on || !this.sound || this.sound.state !== "running") return;
+    [0, .18, .36, .9, 1.08, 1.26].forEach((at, i) => {
+      const from = this.sound.currentTime + .05 + at;
+      const note = this.sound.createOscillator(), level = this.sound.createGain();
+      note.type = "triangle";
+      note.frequency.value = [659.3, 880, 1318.5][i % 3];
+      level.gain.setValueAtTime(0, from);
+      level.gain.linearRampToValueAtTime(.8, from + .01);
+      level.gain.exponentialRampToValueAtTime(.001, from + .5);
+      note.connect(level).connect(this.sound.destination);
+      note.start(from);
+      note.stop(from + .55);
+    });
+  },
+};
+
+let alertsDrawn = "";
+function drawAlerts() {
+  const signedUp = !!state && !!state.me && state.queue.some((e) => mineIn(e).length);
+  const now = !alerts.on ? (signedUp ? "offer" : "") : alerts.working() ? "on" : "stopped";
+  if (now === alertsDrawn || alerts.asking) return;
+  alertsDrawn = now;
+  const box = $("alerts");
+  // the button that was pressed goes, so the one in its place gets the keyboard's focus
+  const focused = box.contains(document.activeElement);
+  box.replaceChildren();
+  if (now === "offer") {
+    box.append(button("Alert me when I'm up", "", async () => {
+      await alerts.set(true);
+      if (!alerts.working()) return toast("This phone won't let the page do that. Watch the TV for your turn.");
+      alerts.chime();
+      toast("That's your chime. Can't hear it? Turn your volume up.");
+    }), el("p", "muted", "Plays a chime and keeps your screen on. Leave this page open."));
+  } else if (now) {
+    const n = el("div", "note");
+    n.append(el("div", "", now === "on" ? "Alerts are on. Leave this page open, and your screen will stay on."
+                                       : "Your alerts have stopped. Tap to turn them back on."),
+             now === "on" ? button("Turn off", "plain", () => alerts.set(false)) : button("Turn on", "plain", () => alerts.start()));
+    box.append(n);
+  }
+  if (focused && box.querySelector("button")) box.querySelector("button").focus();
+}
+// after a reload or another app, the first tap anywhere will do
+document.addEventListener("click", () => { if (alerts.on && !alerts.working()) alerts.start(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) alerts.start(); });
+
+// ---- your turn, over everything until it's seen
+
+const GRAB = {guitar: "Grab a guitar", bass: "Grab a bass", drums: "Get on the drums", keys: "Get on the keys"};
+let upSeen = 0, upOpen = null;
+function drawUp() {
+  const entry = state.queue.find((e) => e.id === state.up);
+  const mine = entry ? entry.slots.filter((s) => s.guest === state.me.id) : [];
+  document.title = mine.length ? "You're up! " + entry.title : "Rock Band song queue";
+  if (upOpen && (!mine.length || upOpen.entry !== entry.id)) {
+    upOpen.dialog.close();
+    upOpen = null;
+  }
+  if (!mine.length || upSeen === entry.id) return;
+  upSeen = entry.id;
+  const others = entry.slots.filter((s) => s.guest && s.guest !== state.me.id);
+  const dialog = sheet((d, close) => {
+    d.className = "up";
+    const grab = el("div", "grab");
+    for (const s of mine) {
+      const one = el("div");
+      one.append(icon(s.part), el("div", "", GRAB[s.part] || "Grab a mic"));
+      if (s.difficulty) one.append(el("div", "muted", capital(s.difficulty)));
+      grab.append(one);
+    }
+    d.append(el("h2", "", "You're up!"), grab, el("div", "title", entry.title), el("p", "muted", entry.artist));
+    if (state.can_join && mine.some((s) => !singing(s.part))) d.append(el("p", "", "If your instrument hasn't joined the band yet, press Start on it."));
+    if (others.length) {
+      const chips = el("div", "chips");
+      for (const s of others) chips.append(chip(s.part, s.name, "", null, s.difficulty));
+      d.append(el("h3", "", "Playing with you"), chips);
+    }
+    const actions = el("div", "actions");
+    actions.append(button("On my way", "", close), button("Can't play this one", "plain", async () => {
+      for (const s of mine) await act("leave", {entry: entry.id, part: s.part});
+      close();
+    }));
+    d.append(actions);
+  });
+  upOpen = {dialog, entry: entry.id};
+  // three times, 15 seconds apart, or until they've seen it
+  const call = (left) => {
+    if (!dialog.open) return;
+    alerts.chime();
+    // on the phones that let a page
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    if (left > 1) setTimeout(call, 15000, left - 1);
+  };
+  call(3);
+}
+
+// ---- asking for a song
+
+// `another`: for one it picked itself, what picks another
+function songSheet(song, another) {
+  const there = state.queue.find((e) => e.song === song.id);
+  sheet((d, close) => {
+    const again = another ? [button("Pick another", "plain", () => { close(); another(); })] : [];
+    d.append(el("h2", "", song.title), el("p", "muted", [song.artist, song.genre, song.year || "", time(song.length * 1000)].filter(Boolean).join(" · ")));
+    const actions = el("div", "actions");
+    if (there) {
+      d.append(el("p", "", "Already in the queue."));
+      actions.append(button("Show in queue", "", () => {
+        close();
+        show("queue");
+        const row = $("entry-" + there.id);
+        if (row) row.scrollIntoView({block: "center"});
+      }), ...again, button("Close", "plain", close));
+    } else {
+      const chosen = new Set();
+      d.append(el("h3", "", "What will you play? (optional)"), partPicker(song.tiers, chosen, state.rules.parts, () => drawLevels()));
+      const levels = {}, asks = el("div");
+      const drawLevels = () => asks.replaceChildren(...[...chosen].flatMap((part) => {
+        levels[part] = levels[part] || state.me.difficulty[part] || "";
+        return [el("h3", "", "Your difficulty on " + PART_NAMES[part].toLowerCase()),
+                difficultyPicker(levels[part], (level) => { levels[part] = level; })];
+      }));
+      d.append(asks);
+      const add = button("Add to the queue", "", async () => {
+        add.disabled = true;
+        const ok = await act("add", {song: song.id, parts: [...chosen], difficulty: levels}, "Added to the queue");
+        add.disabled = false;
+        if (!ok) return;
+        close();
+        show("queue");
+      });
+      add.disabled = !canAsk();
+      if (!canAsk()) d.append(el("p", "muted", state.me.waiting ? "You can add songs once the host lets you in." : "The host has closed the queue."));
+      actions.append(add, ...again, button("Cancel", "plain", close));
+    }
+    d.append(actions);
+  });
+}
+
+// ---- keeping up
+
+let notesDrawn = "";
+onState = () => {
+  const me = state.me;
+  $("join").hidden = !!me;
+  $("party").hidden = $("top").hidden = !me;
+  if (!me) return;
+  $("name").textContent = me.name;
+  const notes = JSON.stringify([me.notes, me.blocked, me.waiting, state.rules.open, state.host_in, state.away]);
+  if (notes !== notesDrawn) {
+    notesDrawn = notes;
+    $("notes").replaceChildren();
+    if (me.blocked) $("notes").append(el("div", "note bad", "The host removed you from the queue."));
+    else if (me.waiting) $("notes").append(el("div", "note", "The host has to let you in. Look around meanwhile."));
+    if (state.away) $("notes").append(el("div", "note", "The game isn't running right now. Your place in the queue is kept for a while."));
+    if (!state.host_in) $("notes").append(el("div", "note", "The party hasn't started yet. Pick your songs now, and they'll play once the host signs in."));
+    if (!state.rules.open) $("notes").append(el("div", "note", "The host has closed the queue. You can't add songs or sign up right now."));
+    for (const [i, text] of me.notes.entries()) {
+      const n = el("div", "note");
+      n.append(el("div", "", text));
+      if (i === me.notes.length - 1) n.append(button("OK", "plain", () => act("seen_notes")));
+      $("notes").append(n);
+    }
+  }
+  drawNow();
+  drawQueue();
+  drawAlerts();
+  drawUp();
+  search.update();
+  loadSongs().then((fresh) => { if (fresh) search.update(); });
+};
+onOffline = (count, off, why) => {
+  $("offline").hidden = count < 2;
+  if (!ONLINE) {
+    $("offline").textContent = off ? "The host turned off the queue." : "Can't reach the game. Check that you're on the same Wi-Fi. Reconnecting…";
+    return;
+  }
+  const said = el("div", "", why || "Can't reach the party. Reconnecting…");
+  $("offline").replaceChildren(said);
+  if (state && state.local) {
+    const link = el("a", "", "Open the page on the party's Wi-Fi");
+    // the same guest there
+    link.href = state.local + "#me=" + kept.get("me");
+    said.append(el("br"), link);
+  }
+};
+follow();
+alerts.start();  // a browser that knows the page may not need a tap
+</script>
+</body>
+</html>

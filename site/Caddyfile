@@ -10,7 +10,8 @@
 # /songs (the song names band3 sends, ROOMS_SONG_NAMES) with only its ids
 # query, any other /api/ path is a 404, and anything but GET under /api/ is a 405,
 # except POST /api/reports: a bug report from band3, at most 2 MB, for
-# band3-reports. There's no access log, so none of who sent it.
+# band3-reports. There's no access log, so none of who sent it. Everything under
+# /p/ goes to band3-party, whose GET /stats isn't under it.
 #
 # The {$NAME:default} placeholders are for testing this same file locally
 # (site/README.md); on the VM none are set and the defaults apply.
@@ -31,8 +32,20 @@
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
-		Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		-Server
+	}
+	# the party page has its own
+	@notParty not path /p /p/*
+	header @notParty >Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+	# a band3 party's guest page. band3-party checks who may do what, and how big
+	# it may be. Requests here wait for news for up to a minute.
+	@party path /p /p/*
+	handle @party {
+		request_body {
+			max_size 5MB
+		}
+		reverse_proxy {$PARTY_UPSTREAM:127.0.0.1:19536}
 	}
 
 	handle /api/* {
