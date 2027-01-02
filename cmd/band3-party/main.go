@@ -25,6 +25,7 @@ var version = "dev"
 
 type options struct {
 	listen, keys, traffic string
+	pushKey, contact      string
 	monthMB               int64
 	limits                party.Limits
 	version               bool
@@ -33,6 +34,7 @@ type options struct {
 // envNames maps each flag that has one to its environment variable.
 var envNames = map[string]string{
 	"listen": "PARTY_LISTEN", "keys": "PARTY_KEYS", "traffic-file": "PARTY_TRAFFIC_FILE",
+	"push-key-file": "PARTY_PUSH_KEY_FILE", "contact": "PARTY_CONTACT",
 	"parties": "PARTY_PARTIES", "phones": "PARTY_PHONES", "month-mb": "PARTY_MONTH_MB",
 }
 
@@ -45,6 +47,8 @@ func parseArgs(args []string, getenv func(string) string, out io.Writer) (option
 	fs.StringVar(&o.listen, "listen", "127.0.0.1:19536", "the address to serve on (/p/; GET /stats); keep it on localhost, behind a proxy")
 	fs.StringVar(&o.keys, "keys", "", "access keys, separated by commas: with any, only a band3 that has one can open a party. \"open\" for anyone")
 	fs.StringVar(&o.traffic, "traffic-file", "", "a file to keep the month's traffic in over a restart")
+	fs.StringVar(&o.pushKey, "push-key-file", "", "a file for the key notifications are signed with, made when it isn't there; without one, phones subscribe again after a restart")
+	fs.StringVar(&o.contact, "contact", "https://github.com/idio-sync/band3-rooms", "an https address or mailto: of whoever runs this, which the browser makers' push servers are told")
 	fs.IntVar(&o.limits.Parties, "parties", o.limits.Parties, "parties at once")
 	fs.IntVar(&o.limits.Phones, "phones", o.limits.Phones, "phones in a party")
 	fs.Int64Var(&o.monthMB, "month-mb", o.limits.MonthBytes/1_000_000, "MB sent in a month before no new party is taken")
@@ -67,6 +71,9 @@ func parseArgs(args []string, getenv func(string) string, out io.Writer) (option
 	}
 	if o.limits.Parties < 1 || o.limits.Phones < 1 || o.monthMB < 1 {
 		return o, errors.New("-parties, -phones and -month-mb must be at least 1")
+	}
+	if !strings.HasPrefix(o.contact, "https://") && !strings.HasPrefix(o.contact, "mailto:") {
+		return o, errors.New("-contact must be an https address or mailto:")
 	}
 	o.limits.MonthBytes = o.monthMB * 1_000_000
 	// said out loud, so that a forgotten setting doesn't open it to everyone
@@ -100,7 +107,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		keys = strings.Split(o.keys, ",")
 		who = "people with an access key"
 	}
-	service, err := party.New(o.limits, keys, o.traffic, log)
+	service, err := party.New(o.limits, keys, o.traffic, o.pushKey, o.contact, log)
 	if err != nil {
 		return fail(2, err)
 	}

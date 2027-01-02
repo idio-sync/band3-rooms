@@ -249,7 +249,95 @@ function drawNow() {
   $("now").replaceChildren(box);
 }
 
-// ---- alerts: a chime when you're up, and the screen kept on until then
+// ---- notifications when you're up, for a phone that's locked. The page needs https
+// for them, so only the one on band3's server has any: it says so with its key.
+
+const PUSH_KEY = (document.querySelector("meta[name=push-key]") || {}).content || "";
+const notices = {
+  able: !!PUSH_KEY && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
+  wanted: kept.get("notices") === "yes",
+  came: kept.get("notices.came") === "yes",  // one has got here. Until then the chime is what there is
+  busy: false, tried: 0,
+
+  allowed() { return this.able && this.wanted && Notification.permission === "granted"; },
+  on() { return this.allowed() && !!state && state.push === "on"; },
+  sure() { return this.on() && this.came; },
+  keep(key, yes) {
+    this[key] = yes;
+    kept.set(key === "wanted" ? "notices" : "notices." + key, yes ? "yes" : "");
+  },
+
+  async subscribe(anew) {
+    const worker = await navigator.serviceWorker.register("/p/worker.js");
+    await navigator.serviceWorker.ready;
+    let sub = await worker.pushManager.getSubscription();
+    if (sub && (anew || kept.get("notices.key") !== PUSH_KEY)) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await worker.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: PUSH_KEY});
+    kept.set("notices.key", PUSH_KEY);
+    return sub;
+  },
+  async send(sub, hello) {
+    const reply = await (await post("push", {me: kept.get("me"), sub, hello})).json();
+    if (!reply.ok) throw Object.assign(new Error(), {why: reply.error});
+  },
+  // from a tap, as it asks. Returns why there are none, or ""
+  async turnOn() {
+    if (!this.able) return "";
+    this.busy = true;
+    try {
+      const may = await Notification.requestPermission();
+      if (may !== "granted") return may === "denied" ? "This phone blocked notifications." : "Notifications are off.";
+      this.keep("came", false);
+      const sub = await this.subscribe(true);
+      this.keep("wanted", true);
+      await this.send(sub, true);
+      return "";
+    } catch (e) {
+      this.keep("wanted", false);
+      return e.why || "This browser can't get notifications.";
+    } finally {
+      this.busy = false;
+    }
+  },
+  async turnOff() {
+    if (!this.wanted) return;
+    this.keep("wanted", false);
+    this.keep("came", false);
+    try {
+      const worker = await navigator.serviceWorker.getRegistration("/p/");
+      const sub = worker && await worker.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+      await this.send(null);
+    } catch (e) {}  // the server finds out when it next sends one
+  },
+  // another party, or the server has started anew: it needs telling again
+  async remind() {
+    if (!this.allowed() || this.busy || state.push || Date.now() - this.tried < 20000) return;
+    this.busy = true;
+    this.tried = Date.now();
+    try { await this.send(await this.subscribe(false), false); } catch (e) {}
+    this.busy = false;
+  },
+};
+if (notices.able) {
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data.arrived && notices.wanted) {
+      notices.keep("came", true);
+      alerts.rest();
+    }
+    // a notification was tapped
+    if (e.data.open && e.data.open !== "/p/" + code) location.href = e.data.open;
+    else if (e.data.open && state) show("queue");
+  });
+  navigator.serviceWorker.startMessages();
+}
+
+// ---- alerts: a chime when you're up, and the screen kept on until then. With
+// notifications the screen can go off, and the chime is for a page that's open
+
 
 // The screen lock needs https, which a page from the game hasn't got. A phone also
 // keeps its screen on for a playing video with sound, so this is one: 4 seconds of
@@ -275,7 +363,7 @@ const alerts = {
       if (navigator.audioSession) navigator.audioSession.type = "playback";
     }
     this.sound.resume().catch(() => {});
-    if (this.awake() || this.asking) return drawAlerts();
+    if (this.awake() || this.asking || notices.sure()) return drawAlerts();
     this.asking = true;
     try {
       if (navigator.wakeLock) {
@@ -296,12 +384,18 @@ const alerts = {
     } catch (e) {}  // not from a tap: drawAlerts asks for one
     this.asking = false;
     if (!this.on) this.stop();
+    else if (notices.sure()) this.rest();
     drawAlerts();
   },
-  stop() {
+  // lets the screen go off
+  rest() {
     if (this.lock) this.lock.release().catch(() => {});
     this.lock = null;
     if (this.video) this.video.pause();
+    drawAlerts();
+  },
+  stop() {
+    this.rest();
     if (this.sound) this.sound.suspend().catch(() => {});
     drawAlerts();
   },
@@ -332,25 +426,43 @@ const alerts = {
 let alertsDrawn = "";
 function drawAlerts() {
   const signedUp = !!state && !!state.me && state.queue.some((e) => mineIn(e).length);
-  const now = !alerts.on ? (signedUp ? "offer" : "") : alerts.working() ? "on" : "stopped";
-  if (now === alertsDrawn || alerts.asking) return;
+  const more = notices.able && Notification.permission !== "denied";  // notifications could be had
+  const now = !alerts.on ? (signedUp ? more ? "offer" : "offer chime" : "") : notices.sure() ? "sure" : notices.on() ? "test" :
+      (alerts.working() ? "on" : "stopped") + (notices.wanted && state && state.push === "failed" ? " failed" : more ? " more" : "");
+  if (now === alertsDrawn || alerts.asking || notices.busy) return;
   alertsDrawn = now;
   const box = $("alerts");
   // the button that was pressed goes, so the one in its place gets the keyboard's focus
   const focused = box.contains(document.activeElement);
   box.replaceChildren();
-  if (now === "offer") {
-    box.append(button("Alert me when I'm up", "", async () => {
-      await alerts.set(true);
-      if (!alerts.working()) return toast("This phone won't let the page do that. Watch the TV for your turn.");
-      alerts.chime();
-      toast("That's your chime. Can't hear it? Turn your volume up.");
-    }), el("p", "muted", "Plays a chime and keeps your screen on. Leave this page open."));
+  const off = () => { notices.turnOff(); alerts.set(false); };
+  // both from the tap: browsers want one for the question and for the sound
+  const turnOn = async () => {
+    const asked = notices.turnOn();
+    await alerts.set(true);
+    const why = await asked;
+    alertsDrawn = "";
+    drawAlerts();
+    if (notices.wanted) return;
+    if (!alerts.working()) return toast((why ? why + " " : "This phone won't let the page do that. ") + "Watch the TV for your turn.");
+    alerts.chime();
+    toast((why ? why + " Leave this page open, and you'll hear this chime." : "That's your chime.") + " Can't hear it? Turn your volume up.");
+  };
+  if (now.startsWith("offer")) {
+    box.append(button("Alert me when I'm up", "", turnOn),
+               el("p", "muted", now === "offer" ? "You'll get a notification, even with your phone locked."
+                                                : "Plays a chime and keeps your screen on. Leave this page open."));
   } else if (now) {
-    const n = el("div", "note");
-    n.append(el("div", "", now === "on" ? "Alerts are on. Leave this page open, and your screen will stay on."
-                                       : "Your alerts have stopped. Tap to turn them back on."),
-             now === "on" ? button("Turn off", "plain", () => alerts.set(false)) : button("Turn on", "plain", () => alerts.start()));
+    const n = el("div", "note"), chime = now.startsWith("on") || now === "test";
+    n.append(el("div", "", now === "sure" ? "Notifications are on. You can lock your phone." :
+                           now === "test" ? "A test notification is on its way. If it doesn't show up, leave this page open for a chime." :
+                           now.endsWith("failed") ? "Your notifications have stopped. Turn them on again, or leave this page open for a chime." :
+                           now.startsWith("on") ? "Alerts are on. Leave this page open, and your screen will stay on."
+                                                : "Your alerts have stopped. Tap to turn them back on."));
+    if (now.endsWith("failed") || now === "on more") n.append(button(now === "on more" ? "Use notifications" : "Turn on", "plain", turnOn));
+    else if (now.startsWith("stopped")) n.append(button("Turn on", "plain", () => alerts.start()));
+    if (chime || now === "sure") n.append(button("Turn off", "plain", off));
+    n.classList.toggle("two", n.querySelectorAll("button").length > 1);
     box.append(n);
   }
   if (focused && box.querySelector("button")) box.querySelector("button").focus();
@@ -479,6 +591,7 @@ onState = () => {
   }
   drawNow();
   drawQueue();
+  notices.remind();
   drawAlerts();
   drawUp();
   search.update();

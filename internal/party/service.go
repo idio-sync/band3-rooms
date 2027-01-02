@@ -92,6 +92,12 @@ type party struct {
 	away    bool
 
 	phones map[string]*phone // open pages, by device
+
+	push       map[string]*target // who wants notifications, by their phone's token
+	told       map[int]bool       // guests who know they're up, for the song toldOf
+	toldOf     int
+	toldBefore map[int]bool // and for the one before it
+	beforeOf   int
 }
 
 // phone is a device with the page open. After every change it's gone for a
@@ -139,23 +145,31 @@ type Service struct {
 	now    func() time.Time
 	month  *month
 	pages  *pages
+	push   *pusher
 
 	mu      sync.Mutex
 	parties map[string]*party // by code, the old ones too
 	ended   map[string]time.Time
 	rates   map[string]*window
+	told    int // notifications sent
 	stop    chan struct{}
 }
 
 // New makes a service. keys, when there are any, are what band3 has to know to
-// open a party; stateFile keeps the month's traffic over a restart ("" for not).
-func New(limits Limits, keys []string, stateFile string, log func(string)) (*Service, error) {
-	pages, err := loadPages()
+// open a party; the files keep the month's traffic and the key notifications are
+// signed with over a restart ("" for not). contact is a URL or mailto: that says
+// whose server it is to the browser makers' push servers.
+func New(limits Limits, keys []string, monthFile, pushKeyFile, contact string, log func(string)) (*Service, error) {
+	push, err := newPusher(pushKeyFile, contact)
+	if err != nil {
+		return nil, err
+	}
+	pages, err := loadPages(push.public)
 	if err != nil {
 		return nil, err
 	}
 	s := &Service{
-		limits: limits, log: log, now: time.Now, month: openMonth(stateFile), pages: pages,
+		limits: limits, log: log, now: time.Now, month: openMonth(monthFile), pages: pages, push: push,
 		parties: map[string]*party{}, ended: map[string]time.Time{}, rates: map[string]*window{},
 		stop: make(chan struct{}),
 	}
@@ -179,7 +193,11 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /p/api/host/close", s.host(s.hostClose))
 	mux.HandleFunc("POST /p/api/{code}/wait", s.phoneWait)
 	mux.HandleFunc("POST /p/api/{code}/call", s.phoneCall)
+	mux.HandleFunc("POST /p/api/{code}/push", s.phonePush)
 	mux.HandleFunc("GET /p/api/{code}/songs", s.phoneSongs)
+	for name := range s.pages.own {
+		mux.HandleFunc("GET /p/"+name, s.pages.ours(name, s.month))
+	}
 	mux.HandleFunc("GET /p/assets/{name}", s.pages.asset(s.month))
 	mux.HandleFunc("GET /p/{$}", s.page)
 	mux.HandleFunc("GET /p/{code}", s.page)
@@ -438,7 +456,7 @@ func (s *Service) hostOpen(w http.ResponseWriter, r *http.Request) {
 		}
 		p = &party{
 			code: in.Code, secret: hash, guests: map[string]guest{}, changed: make(chan struct{}),
-			asked: make(chan struct{}, 1), answers: map[uint64]chan json.RawMessage{}, phones: map[string]*phone{},
+			asked: make(chan struct{}, 1), answers: map[uint64]chan json.RawMessage{}, phones: map[string]*phone{}, push: map[string]*target{},
 		}
 		s.parties[in.Code] = p
 		delete(s.ended, in.Code)
@@ -498,6 +516,7 @@ func (s *Service) hostState(w http.ResponseWriter, r *http.Request, p *party) {
 			if _, still := in.Guests[token]; !still {
 				// their page has to hear it's no longer theirs
 				p.seq = next
+				delete(p.push, token)
 			}
 		}
 		was := p.guests
@@ -510,6 +529,7 @@ func (s *Service) hostState(w http.ResponseWriter, r *http.Request, p *party) {
 			p.guests[token] = g
 		}
 	}
+	s.notify(p)
 	s.answer(w, nil, http.StatusOK, map[string]any{"ok": true, "phones": p.open(s.now(), s.limits.PhoneGap)})
 }
 
@@ -625,6 +645,7 @@ type view struct {
 	Age    int64           `json:"age"` // ms since band3 said it, for the song's position
 	Away   bool            `json:"away"`
 	Code   string          `json:"code"`
+	Push   string          `json:"push,omitempty"` // "on", or "failed"
 	Shared json.RawMessage `json:"shared,omitempty"`
 	Mine   json.RawMessage `json:"mine,omitempty"`
 }
@@ -633,6 +654,12 @@ type view struct {
 func (s *Service) look(p *party, token string) view {
 	g := p.guests[token]
 	v := view{OK: true, Seq: max(p.seq, g.seq), Away: p.away, Code: p.code, Shared: p.shared, Mine: g.mine}
+	if to := p.push[token]; to != nil {
+		v.Push = "on"
+		if to.failed {
+			v.Push = "failed"
+		}
+	}
 	if !p.sharedAt.IsZero() {
 		v.Age = s.now().Sub(p.sharedAt).Milliseconds()
 	}
@@ -846,7 +873,7 @@ func (s *Service) stats(w http.ResponseWriter, _ *http.Request) {
 			guests += len(p.guests)
 		}
 	}
-	out := map[string]any{"parties": s.count(), "phones": phones, "guests": guests}
+	out := map[string]any{"parties": s.count(), "phones": phones, "guests": guests, "notified": s.told}
 	s.mu.Unlock()
 	out["month"], out["sent_bytes"] = s.month.look()
 	text, _ := json.Marshal(out)

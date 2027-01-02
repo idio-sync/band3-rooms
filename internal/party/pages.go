@@ -26,6 +26,11 @@ import (
 //go:embed web/party.html web/party.js web/party.css
 var web embed.FS
 
+// What only a page with https can use, so band3's own has none of it.
+//
+//go:embed own
+var own embed.FS
+
 type file struct {
 	kind        string
 	plain, gzip []byte
@@ -35,12 +40,23 @@ type pages struct {
 	html   file
 	policy string // the page's Content-Security-Policy
 	assets map[string]file
+	own    map[string]file // by their names, which the page and the phone know
 }
 
 var inline = regexp.MustCompile(`(?s)<script>(.*?)</script>`)
 
-func loadPages() (*pages, error) {
-	p := &pages{assets: map[string]file{}}
+// pushKey is what the page subscribes to notifications with.
+func loadPages(pushKey string) (*pages, error) {
+	p := &pages{assets: map[string]file{}, own: map[string]file{}}
+	for name, kind := range map[string]string{
+		"worker.js": "text/javascript; charset=utf-8", "icon.png": "image/png", "badge.png": "image/png",
+	} {
+		data, err := own.ReadFile("own/" + name)
+		if err != nil {
+			return nil, err
+		}
+		p.own[name] = file{kind, data, compress(data)}
+	}
 	html, err := web.ReadFile("web/party.html")
 	if err != nil {
 		return nil, err
@@ -63,13 +79,17 @@ func loadPages() (*pages, error) {
 		text = strings.Replace(text, `"`+a.from+`"`, `"/p/assets/`+name+`"`, 1)
 		p.assets[name] = file{a.kind, data, compress(data)}
 	}
+	if strings.Count(text, "<title>") != 1 {
+		return nil, fmt.Errorf("party.html has no title, or several")
+	}
+	text = strings.Replace(text, "<title>", `<meta name="push-key" content="`+pushKey+`">`+"\n<title>", 1)
 	// only the page's own scripts run, by what's in them
 	scripts := "'self'"
 	for _, m := range inline.FindAllStringSubmatch(text, -1) {
 		sum := sha256.Sum256([]byte(m[1]))
 		scripts += " 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 	}
-	p.policy = "default-src 'none'; script-src " + scripts + "; style-src 'self'; connect-src 'self'; " +
+	p.policy = "default-src 'none'; script-src " + scripts + "; style-src 'self'; connect-src 'self'; worker-src 'self'; " +
 		"img-src 'self' data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	p.html = file{"text/html; charset=utf-8", []byte(text), compress([]byte(text))}
 	return p, nil
@@ -98,6 +118,17 @@ func (p *pages) asset(m *month) http.HandlerFunc {
 		}
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		f.serve(w, r, m)
+	}
+}
+
+func (p *pages) ours(name string, m *month) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		keep := "public, max-age=604800"
+		if strings.HasSuffix(name, ".js") {
+			keep = "no-cache"
+		}
+		w.Header().Set("Cache-Control", keep)
+		p.own[name].serve(w, r, m)
 	}
 }
 

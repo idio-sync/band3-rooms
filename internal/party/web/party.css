@@ -126,6 +126,9 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 12px 64px; }
   background: linear-gradient(90deg, #22495e, #1a3a55 65%, #13244a); border-top: 1px solid rgba(120, 200, 215, .6);
 }
 .note > :first-child { flex: 1; min-width: 0; }
+/* two buttons go below what it says, which they'd leave no room */
+.note.two { flex-wrap: wrap; }
+.note.two > :first-child { flex: 1 0 100%; }
 .note.loud { background: var(--bar); color: var(--on-yellow); border: solid rgba(255, 255, 255, .75); border-width: 2px 0; font: var(--caps); font-size: 18px; line-height: 1.25; padding: 14px 16px; }
 .note.bad { background: linear-gradient(90deg, #5d1d26, #3b1430); border-color: var(--devil); color: #ffd9d4; }
 .note a { color: inherit; }

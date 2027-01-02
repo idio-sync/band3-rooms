@@ -36,7 +36,7 @@ func quick() Limits {
 
 func newRig(t *testing.T, l Limits, keys ...string) *rig {
 	t.Helper()
-	s, err := New(l, keys, "", func(string) {})
+	s, err := New(l, keys, "", "", "https://example.com", func(string) {})
 	if err != nil {
 		t.Fatal(err)
 	}

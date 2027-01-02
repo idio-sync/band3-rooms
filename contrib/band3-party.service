@@ -12,8 +12,9 @@ Wants=network-online.target
 
 [Service]
 EnvironmentFile=/etc/band3-party.env
-# the month's traffic, all it keeps on disk
+# all it keeps on disk: the month's traffic, and the key it signs notifications with
 Environment=PARTY_TRAFFIC_FILE=/var/lib/band3-party/traffic.json
+Environment=PARTY_PUSH_KEY_FILE=/var/lib/band3-party/push-key
 Environment=GOMEMLIMIT=100MiB
 ExecStart=/usr/local/bin/band3-party
 Restart=always

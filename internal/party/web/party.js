@@ -146,7 +146,7 @@ function take(reply) {
   seq = reply.seq;
   since = Date.now() - reply.age;
   const mine = reply.mine || {me: null, yields: []};
-  state = {...reply.shared, host: false, me: mine.me, away: reply.away};
+  state = {...reply.shared, host: false, me: mine.me, away: reply.away, push: reply.push || ""};
   for (const [id, part] of mine.yields) {
     for (const e of state.queue) if (e.id === id) for (const s of e.slots) if (s.part === part) s.yields = true;
   }

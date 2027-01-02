@@ -280,6 +280,11 @@ with HTTPS in front ([site/Caddyfile](site/Caddyfile)).
 - Names, the queue and the song list are held in memory only. They're gone when the host turns the page off, 15
   minutes after band3 was last heard from, or when the service stops; band3 then sends them again. The log says that
   parties begin and end, never their codes, names or addresses.
+- Guests who ask for it get a notification when they're up, also with the page closed (web push,
+  on Android and computers). band3-party sends it, encrypted for the phone, to the push service of
+  the browser's maker, and to nothing else. It knows who's up from what the page shows.
+  Where to send them is in memory only: after a restart a phone gets none until its guest opens the
+  page again. The key they're signed with is made once and kept in `PARTY_PUSH_KEY_FILE`.
 - With `PARTY_KEYS`, only a band3 with one of the keys (`party_online_token`) can open a party. `open`
   lets anyone.
 - The month's traffic is counted in a small file. Over `PARTY_MONTH_MB` no new party opens, and those
